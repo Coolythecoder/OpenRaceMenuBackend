@@ -462,7 +462,7 @@ def check_frontend(report, root, package):
         report.errors.append("Frontend ZIP lacks " + ", ".join(wanted[k] for k in sorted(wanted.keys() - entries.keys())))
         return
     movies = hashlib.sha256()
-    matched = 0
+    matched = translations = 0
     for key, entry in sorted(entries.items()):
         with package.open(entry) as reference:
             expected = digest(reference)
@@ -477,6 +477,8 @@ def check_frontend(report, root, package):
             with path.open("rb") as deployed:
                 if digest(deployed) == expected:
                     matched += 1
+                    if key.endswith(".txt"):
+                        translations += 1
                     continue
         # Translations and the menu configuration can be customized.
         (report.errors if movie else report.warnings).append(f"Frontend file differs for {wanted[key]}")
@@ -485,6 +487,10 @@ def check_frontend(report, root, package):
     report.matched += matched
     report.notes.append(f"Matched {matched}/{len(wanted)} loose interface files. "
                         "The main backend ZIP supplies the companion DLL. Archived UI files are unchecked.")
+    if matched - translations == 11 and translations < 10 and movies.hexdigest() == MOVIES_101:
+        report.notes.append(
+            f"All 11 editor resources match OpenRaceMenu 1.0.1. Translation files matched {translations}/10. "
+            "The editor falls back to English for missing translation entries.")
 
 
 def text(data):
@@ -668,7 +674,7 @@ def obody_exchange(directory):
     client = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3})\] \[Global\] \[info\] "
                         r"\[(\d+)\] \[[^]]+\] (.*)$")
     loaded = request = None
-    applied = 0
+    applied = clothed = 0
     for line in log_lines(directory / "OBody.log"):
         match = client.match(line)
         if not match:
@@ -676,17 +682,20 @@ def obody_exchange(directory):
         message = match[3]
         if message.startswith("OBody ") and " is loading" in message:
             loaded = (datetime.fromisoformat(match[1]), match[2])
-            request, applied = None, 0
+            request, applied, clothed = None, 0, 0
         elif message.strip() == "BodyMorph Version 5":
             request = (datetime.fromisoformat(match[1]), match[2])
         elif request and message.startswith("Applying preset"):
             applied += 1
+        elif request and message.startswith("Applied clothed preset to actor "):
+            clothed += 1
     if not loaded or not request or loaded[1] != start[1] or request[1] != offered[1] or (
             abs((loaded[0] - start[0]).total_seconds()) > 120 or
             abs((request[0] - offered[0]).total_seconds()) > 0.1):
         raise ValueError("startup, thread, time or BodyMorph version mismatch")
     return (f"Logs agree on the OBody BodyMorph v5 exchange at {request[0].isoformat(' ', timespec='milliseconds')} "
-            f"on thread {request[1]}. OBody logged {applied} preset applications afterwards. "
+            f"on thread {request[1]}. OBody logged {applied} preset request{'s' if applied != 1 else ''} and "
+            f"{clothed} clothed preset application{'s' if clothed != 1 else ''} afterwards. "
             "This describes that session only. Visual results are unverified.")
 
 

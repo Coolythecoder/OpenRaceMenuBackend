@@ -4,7 +4,7 @@ This file tracks limitations of the independent backend. Each release also inclu
 
 ## 1.0.0 coverage
 
-The [profile results](RUNTIME_TESTS.md#current-profile-checklist) cover the 0.17 series. The packaged 1.0.0 binaries still need a [launch and reload check](RUNTIME_TESTS.md#100-release-check). Individual mod features, other runtimes and migrations across different mod lists have separate limits. See the [compatibility matrix](PARITY_MATRIX.md) for details.
+The [1.0.0 session](RUNTIME_TESTS.md#100-release-check) passed launch and existing-save restoration. It did not exercise the editor or a new save written by 1.0.0. The [earlier profile results](RUNTIME_TESTS.md#current-profile-checklist) cover the 0.17 series. See the [compatibility matrix](PARITY_MATRIX.md) for other runtime and mod combinations.
 
 ## OpenRaceMenu 1.0.1
 

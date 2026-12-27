@@ -47,6 +47,11 @@ def exchange_test(root, data):
     assert not report.errors and not report.warnings and snapshot(root) == before
     assert any("requires the RaceMenu BodyMorph" in s for s in report.notes)
     assert any("BodyMorph v5" in s and "1 preset" in s for s in report.notes)
+    clothed = b"[2026-01-02 00:00:00.522] [Global] [info] [1] [Body.cpp:214] Applied clothed preset to actor Test\n"
+    removed = clothed.replace(b"Applied clothed", b"Removing clothed")
+    put(client, original + clothed + original + removed + clothed * 3)
+    assert any("1 preset request and 3 clothed preset applications" in s
+               for s in check(data, logs=logs).notes)
     for old, new in [(b"[9]", b"[8]"), (b"Version 5", b"Version 4"),
                      (b"00.006", b"01.006"), (b"2026", b"2025"), (b" is loading", b" is pending")]:
         put(client, original.replace(old, new))
@@ -304,6 +309,8 @@ def editor_test(root, data):
 
 
 def frontend_test(root, data):
+    from unittest.mock import patch
+
     assert len(FRONTEND) == 21 and sum(p.endswith(".swf") for p in FRONTEND) == 10
     file = root / "frontend.zip"
     with ZipFile(file, "w") as ui:
@@ -317,6 +324,17 @@ def frontend_test(root, data):
         report = check(data, frontend=ui)
         assert not report.errors and report.matched == 21 and snapshot(root) == before
         assert any("Reference SWFs differ" in w for w in report.warnings)
+        partial = root / "editor-only"
+        for name in FRONTEND:
+            if not name.endswith(".txt"):
+                put(partial / name)
+        sample = hashlib.sha256(hashlib.sha256(b"x").digest() * 10).hexdigest()
+        with patch("check_install.MOVIES_101", sample):
+            report = check(partial, frontend=ui)
+            assert any("All 11 editor resources" in s and "0/10" in s for s in report.notes)
+            assert sum("Missing loose frontend file" in s for s in report.errors) == 10
+            put(partial / FRONTEND[0], b"y")
+            assert not any("All 11 editor resources" in s for s in check(partial, frontend=ui).notes)
         put(data / FRONTEND[0], b"y")
         put(data / FRONTEND[1], b"z")
         put(data / FRONTEND[2], b"")

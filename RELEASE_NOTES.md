@@ -30,7 +30,13 @@ This release uses the gameplay code from 0.17.10. It carries forward the fixes f
 
 ## Compatibility and limits
 
-The gameplay evidence comes from the 0.17 series on Skyrim 1.7.104 with SKSE 2.3.1. The tester confirmed presets, editor and Sculpt use, camera recall, OBody NG 5.3.0, High Poly Head, equipment, skeletons, physics and two ObiTTS tattoos. The versioned 1.0.0 binaries still need an in-game launch check. Other AE and GOG runtimes have separate verification requirements. VR and Skyrim 1.5.97 are outside this build's runtime range.
+The 1.0.0 release passed an in-game launch and existing-save load on Skyrim 1.7.104 with SKSE 2.3.1. All four backend records loaded, both saved tattoo slots matched in first and third person, and OBody connected through BodyMorph v5.
+
+In a second session, Skyrim loaded a larger save and wrote a new save pair. Offline comparison confirmed that all 125,192 body values and 1,199 appearance records were unchanged. The new co-save passed an in-memory reload. These sessions did not record an editor opening or an in-game reload of the new save.
+
+The earlier 0.17 series tests covered presets, editor and Sculpt use, camera recall, OBody NG 5.3.0, High Poly Head, equipment, skeletons, physics and two ObiTTS tattoos. Other AE and GOG runtimes have separate verification requirements. VR and Skyrim 1.5.97 are outside this build's runtime range.
+
+If the stock character editor opens, check that the full OpenRaceMenu 1.0.1 interface is enabled and deployed. You should have `Interface/racesex_menu.swf`, nine SWFs under `Interface/openrm/`, `Interface/openrm/openrm.ini` and ten translation files. The companion can load successfully with only the translations installed.
 
 Mods that patch `skee64.dll` directly or require original RaceMenu assets can be incompatible. The optional masters provide a limited set of records. Custom NPC FaceGen, spell overlays, equipment dyes, suspended script calls and migration across different mod lists still have gaps in live coverage. Review the known issues before migrating a long-running save.
 

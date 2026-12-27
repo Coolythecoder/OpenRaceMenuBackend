@@ -4,7 +4,25 @@ Use a separate mod-manager profile and a disposable copy of a save. Do not overw
 
 ## 1.0.0 release check
 
-The 1.0.0 build uses the gameplay code and co-save format from 0.17.10. The profile checks below remain valid for those earlier sessions. A launch of the packaged 1.0.0 binaries has yet to be recorded.
+**Launch and existing-save load passed on 27 December 2026.** The tester confirmed the game worked. All 18 runtime files and four optional master files matched the release archives. SKSE 2.3.1 on Skyrim 1.7.104 loaded OpenRaceMenuBackend 1.0.0, the native bridge 1.0.0 and the OpenRaceMenu companion 1.0.1. CharGen registered, the preview interface connected and OBody reported BodyMorph v5. Both compatibility quests ran.
+
+At 12:58:05 the backend imported all four records from Save 3 with 293 body values and one appearance record. Nothing was skipped, rejected or unresolved. All four checks matched both saved paint slots in both views, from 20 ms to about 65 seconds after the loading menu closed. Four player GPU updates succeeded. The companion logged 19 failed head-part thumbnails out of 2,118. A game-thread queue pass took 370 ms after a 68.4-second wait. The tester reported successful gameplay.
+
+**Editor and fresh-save coverage.** This session had no logged editor opening or new save. Save 3 predates the launch. Vortex deployed the ten translations from OpenRaceMenu 1.0.1. The ten editor movies and `openrm.ini` were missing from staging and Data. The 138 Data archives contained only the stock `racesex_menu.swf` for those paths. See the [earlier interface diagnosis](#0170-new-game-with-missing-interface-files).
+
+**Version and deployment evidence.** Vortex recorded a successful 1.0.1 installation on 24 December 2026 at 13:16:11 UTC, reusing a folder named for 1.0.0. The staged DLL and all ten translations matched the 1.0.1 download byte for byte. All eleven differed from 1.0.0. At 13:17:17 UTC Vortex flagged eleven external deletions. The paths exactly match the missing interface files. The log does not identify what removed them. These deletions predate the local UI copy used on 26 December.
+
+### 1.0.0 after reinstalling the official interface
+
+**Save 64 to Save 65 passed the data comparison.** Vortex installed the official 1.0.1 archive on 27 December at 13:08:01 UTC. All ten SWFs and `openrm.ini` then matched the official archive in staging and Data. All 18 backend files and four master files matched the release. The backend supplied the companion DLL.
+
+At 13:08:05 Vortex reported ten external deletions matching the ten translation files now missing in staging and Data. The log leaves the cause open. The 11 editor files are present. This profile uses English. OpenRaceMenu 1.0.1's `Widgets.tr` keeps the English label when a lookup fails. All 257 English translation values match those labels. A complete localization check still requires the missing files.
+
+The 13:29 session imported all 1,203 backend records from Save 64. OBody received BodyMorph v5 and reported three clothed preset applications. At 13:36:45 Skyrim wrote Save 65 and its co-save. Read-only comparison found all 125,192 keyed body values and 1,199 appearance subjects identical, including the player. Save 65 passed an in-memory save, reload and second save of all 1,203 records.
+
+The tester reported completing the test. The latest logs show no editor opening or subsequent in-game load of Save 65. The earlier editor and Sculpt results remain recorded below.
+
+### Reproducing the release check
 
 For the release check, install the [main package](RELEASE_NOTES.md#first-installation) with the existing OpenRaceMenu 1.0.1 interface on a separate profile. Preserve the load order of any required masters.
 

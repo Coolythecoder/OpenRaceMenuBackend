@@ -18,7 +18,7 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 
 ## Compatibility at a glance
 
-- The gameplay baseline is Skyrim 1.7.104, SKSE 2.3.1 and OpenRaceMenu 1.0.1. [Recorded tests](RUNTIME_TESTS.md#current-profile-checklist) cover the 0.17 builds. The 1.0.0 binaries use the gameplay code from 0.17.10 and have separate [launch checks](RUNTIME_TESTS.md#100-release-check).
+- On Skyrim 1.7.104 with SKSE 2.3.1 and the OpenRaceMenu 1.0.1 companion, [1.0.0 passed launch, existing-save restoration and a fresh save comparison](RUNTIME_TESTS.md#100-release-check). [Earlier tests](RUNTIME_TESTS.md#current-profile-checklist) cover the editor and other gameplay features across the 0.17 series.
 - The tester confirmed OBody NG 5.3.0, High Poly Head, equipment, skeletons and physics on one profile. The [compatibility matrix](PARITY_MATRIX.md#third-party-compatibility) distinguishes individual mod features, API dependencies and hard ESP masters.
 - The Windows plugins target the AE runtime family starting at 1.6.640. Other AE and GOG builds still need live verification. Skyrim VR and 1.5.97 are unsupported.
 - Private hooks into `skee64.dll` and original RaceMenu assets are outside the replacement API. See the [known limitations](KNOWN_ISSUES.md), [method comparison](PARITY_MATRIX.md) and [release history](CHANGELOG.md).
@@ -27,8 +27,10 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 
 **If the stock editor opens and Sculpt is missing**, check the interface
 before reinstalling the backend. A normal OpenRaceMenu 1.0.1 download already
-contains all 21 interface files. Install it once, enable it and deploy. Let
-OpenRaceMenu supply the interface and this backend supply all three DLLs.
+contains all 21 interface files. If files are missing from Vortex staging,
+reinstall the existing 1.0.1 download before deploying. A staging folder
+can keep its old name after an update. Let OpenRaceMenu supply the interface
+and this backend supply all three DLLs.
 An interface-only copy of that same download is an alternative if your mod
 manager cannot resolve the DLL conflict. You only need one copy of the UI.
 Restart Skyrim after deployment. [See the 0.17.0 example](RUNTIME_TESTS.md#0170-new-game-with-missing-interface-files).
