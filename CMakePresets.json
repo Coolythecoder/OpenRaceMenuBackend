@@ -1,0 +1,49 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "plugin",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/plugin",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static",
+        "ORM_BUILD_PLUGIN": "ON"
+      }
+    },
+    {
+      "name": "core-debug",
+      "inherits": "core",
+      "binaryDir": "${sourceDir}/build/core-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "plugin-debug",
+      "inherits": "plugin",
+      "binaryDir": "${sourceDir}/build/plugin-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "core",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/core",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ORM_BUILD_PLUGIN": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "core-debug", "configurePreset": "core-debug" },
+    { "name": "plugin-debug", "configurePreset": "plugin-debug" },
+    { "name": "plugin", "configurePreset": "plugin" },
+    { "name": "core", "configurePreset": "core" }
+  ],
+  "testPresets": [
+    { "name": "core-debug", "configurePreset": "core-debug", "output": { "outputOnFailure": true } },
+    { "name": "plugin-debug", "configurePreset": "plugin-debug", "output": { "outputOnFailure": true } },
+    { "name": "plugin", "configurePreset": "plugin", "output": { "outputOnFailure": true } },
+    { "name": "core", "configurePreset": "core", "output": { "outputOnFailure": true } }
+  ]
+}

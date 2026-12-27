@@ -1,0 +1,99 @@
+# Rebuild the pinned native front end against the same CommonLib as our
+# backend. The existing OpenRaceMenu interface files stay in the user's mod.
+FetchContent_Declare(openrm_frontend
+    URL https://codeload.github.com/Wuerfelhusten/open-racemenu/zip/04649d66252c3ba0668a1fd8fb9c232b0f6a1247
+    URL_HASH SHA256=fffa0aeb9222df656fa3dae8414ff0c492cf7169289e56ab09dd347bd0db0b13
+    SOURCE_SUBDIR native-sources-only)
+FetchContent_Declare(nifly
+    URL https://codeload.github.com/ousnius/nifly/zip/cca0a770094bb962fb28ea1fec5ea903e68fda8e
+    URL_HASH SHA256=a638a96e8043d29ec9667365a9d333733ba1d99c223645e0197a2fc503710317
+    SYSTEM)
+FetchContent_MakeAvailable(openrm_frontend)
+include("${openrm_frontend_SOURCE_DIR}/cmake/Version.cmake")
+if(NOT OPENRM_VERSION STREQUAL "1.0.1")
+    message(FATAL_ERROR "The companion requires OpenRaceMenu 1.0.1 sources")
+endif()
+add_subdirectory("${openrm_frontend_SOURCE_DIR}/source/native/previews" frontend)
+# Retain local symbols for crash diagnosis without publishing the path to them.
+target_link_options(OpenRaceMenu PRIVATE "$<$<CONFIG:Release>:/PDBALTPATH:OpenRaceMenu.pdb>")
+FetchContent_GetProperties(nifly)
+# Test the exact preset parser used by the companion. A separately selected
+# checkout remains available for portable and compatibility builds.
+if(BUILD_TESTING AND NOT TARGET PresetInteropTests)
+    add_executable(PresetInteropTests tests/PresetInteropTests.cpp)
+    target_link_libraries(PresetInteropTests PRIVATE orm_core preset_core)
+    target_compile_options(PresetInteropTests PRIVATE /bigobj /utf-8 /Zc:preprocessor)
+    add_test(NAME PresetInterop COMMAND PresetInteropTests)
+endif()
+if(BUILD_TESTING)
+    find_program(ORM_NODE_EXECUTABLE NAMES node nodejs)
+    if(ORM_NODE_EXECUTABLE)
+        add_executable(CameraInteropTests tests/CameraInteropTests.cpp)
+        target_link_libraries(CameraInteropTests PRIVATE orm_core nlohmann_json::nlohmann_json)
+        orm_warnings(CameraInteropTests)
+        add_test(NAME CameraInterop COMMAND "${ORM_NODE_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/CameraInterop.js"
+            "${openrm_frontend_SOURCE_DIR}/source/actionscript/OpenRaceMenu/openracemenu"
+            "$<TARGET_FILE:CameraInteropTests>")
+        add_executable(SliderInteropTests tests/SliderInteropTests.cpp)
+        target_link_libraries(SliderInteropTests PRIVATE orm_core nlohmann_json::nlohmann_json)
+        orm_warnings(SliderInteropTests)
+        add_test(NAME SliderInterop COMMAND "${ORM_NODE_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/SliderInterop.js"
+            "${openrm_frontend_SOURCE_DIR}/source/actionscript/OpenRaceMenu/openracemenu"
+            "$<TARGET_FILE:SliderInteropTests>")
+    endif()
+endif()
+target_include_directories(OpenRaceMenuBackend SYSTEM PRIVATE
+    "${openrm_frontend_SOURCE_DIR}/source/native/previews/include")
+# Keep the pinned dependency unchanged. Adapt its four game-task submissions
+# in build-directory copies and use a local queue in the preview DLL. Each
+# DLL owns its callbacks, heap allocations and task cancellation state.
+set(preview_src "${openrm_frontend_SOURCE_DIR}/source/native/previews/src")
+target_include_directories(OpenRaceMenu PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src/plugin"
+    "${preview_src}")
+target_sources(OpenRaceMenu PRIVATE "${PROJECT_SOURCE_DIR}/src/plugin/GameQueue.cpp")
+foreach(unit IN ITEMS PresetPipeline PresetRuntime MenuDialogs main)
+    set(original "${preview_src}/${unit}.cpp")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${original}")
+    file(READ "${original}" code)
+    if(unit STREQUAL "main")
+        string(REPLACE "case SKSE::MessagingInterface::kPreLoadGame:"
+            "case SKSE::MessagingInterface::kInputLoaded:\n\t\torm::plugin::installGamePulse();\n\t\tbreak;\n\tcase SKSE::MessagingInterface::kPreLoadGame:" code "${code}")
+        string(REPLACE "openrm::dialogs::Cancel();" "orm::plugin::resetGameTasks();\n\t\topenrm::dialogs::Cancel();" code "${code}")
+        if(NOT code MATCHES "installGamePulse" OR NOT code MATCHES "resetGameTasks")
+            message(FATAL_ERROR "Pinned preview lifecycle changed")
+        endif()
+    else()
+        string(REPLACE "SKSE::GetTaskInterface()->AddTask(" "orm::plugin::postGame(" code "${code}")
+        string(REGEX MATCHALL "orm::plugin::postGame" scheduled "${code}")
+        list(LENGTH scheduled count)
+        if(unit STREQUAL "PresetRuntime")
+            set(expected 2)
+        else()
+            set(expected 1)
+        endif()
+        if(NOT count EQUAL expected OR code MATCHES "GetTaskInterface")
+            message(FATAL_ERROR "Pinned preview tasks changed in ${unit}")
+        endif()
+        if(unit STREQUAL "PresetRuntime")
+            # The usual completion guard runs inside the queued closure.
+            # A load can cancel that closure before the guard is constructed.
+            string(REPLACE "previewActor->ReleaseForLoad();" "engineOutstanding = false;\n\t\tpreviewActor->ReleaseForLoad();" code "${code}")
+            if(NOT code MATCHES "engineOutstanding = false;[ \t\r\n]+previewActor->ReleaseForLoad")
+                message(FATAL_ERROR "Pinned preview cancellation changed")
+            endif()
+        endif()
+    endif()
+    set(copy "${CMAKE_CURRENT_BINARY_DIR}/adapted-previews/${unit}.cpp")
+    file(GENERATE OUTPUT "${copy}" CONTENT "#include \"GameQueue.h\"\n${code}")
+    set_source_files_properties("${original}" TARGET_DIRECTORY OpenRaceMenu PROPERTIES HEADER_FILE_ONLY ON)
+    target_sources(OpenRaceMenu PRIVATE "${copy}")
+endforeach()
+# Replace the upstream SKEE appearance client with the independent adapter.
+set_property(TARGET skee_compat PROPERTY SOURCES "${CMAKE_CURRENT_LIST_DIR}/Appearance.cpp")
+target_include_directories(skee_compat PRIVATE "${PROJECT_SOURCE_DIR}/include")
+install(TARGETS OpenRaceMenu RUNTIME DESTINATION SKSE/Plugins COMPONENT Mod)
+install(FILES "${openrm_frontend_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+    "${openrm_frontend_SOURCE_DIR}/LICENSE" DESTINATION "${docdir}/OpenRaceMenu" COMPONENT Mod)
+install(FILES "${nifly_SOURCE_DIR}/LICENSE" DESTINATION "${docdir}/nifly" COMPONENT Mod)

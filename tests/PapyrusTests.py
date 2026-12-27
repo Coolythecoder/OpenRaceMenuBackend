@@ -1,0 +1,284 @@
+"""Run the compiled companion quests, wrappers and player alias with fake native services."""
+from collections import defaultdict
+from pathlib import Path
+import sys
+import struct
+import re
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+from check_scripts import native_contract, providers, compare, engine, version_contract
+from papyrus import Script
+from skyrim_archive import entries
+from PapyrusHost import Host
+
+
+class World:
+    def __init__(self):
+        self.events, self.menu, self.morphs = {}, set(), {}
+        self.calls, self.output = [], defaultdict(list)
+        self.quest = None
+        self.mod, self.female, self.nodes = 255, True, True
+        self.success = True
+
+    def __call__(self, target, name, *args):
+        self.calls.append((target, name, args))
+        if name == 'registerformodevent':
+            self.events[args[0]] = args[1]
+        elif name == 'unregisterformodevent':
+            self.events.pop(args[0], None)
+        elif name == 'unregisterforallmodevents':
+            self.events.clear()
+        elif name == 'registerformenu':
+            self.menu.add(args[0])
+        elif name == 'unregisterformenu':
+            self.menu.discard(args[0])
+        elif name in ('getplayer', 'getreference'):
+            return 'player'
+        elif name == 'getowningquest':
+            return self.quest
+        elif name == 'getactorbase':
+            return 'npc'
+        elif name == 'getrace':
+            return 'race'
+        elif name == 'getsex':
+            return int(self.female)
+        elif name == 'getmodbyname':
+            return self.mod
+        elif name == 'getformfromfile':
+            assert args == (0x801, 'RaceMenu.esp')
+            return 'hair'
+        elif name == 'loadcharacterpresetex':
+            return self.success
+        elif name == 'sendmodevent':
+            return None
+        elif name == 'logicaland':
+            return args[0] & args[1]
+        elif name == 'ismenuopen':
+            return args[0] in self.menu
+        elif name in ('invokestringa', 'invokestring'):
+            assert args[0] in self.menu
+            rows = args[2] if isinstance(args[2], list) else [args[2]]
+            self.output[args[1].split('.')[-1]].extend(row for row in rows if row)
+        elif name == 'hasnode':
+            assert args[2] is False
+            return self.nodes
+        elif name == 'hasnodetransformscale':
+            return False
+        elif name in ('addnodetransformscale', 'removenodetransformscale', 'updatenodetransform'):
+            return True
+        elif name == 'hasbodymorph':
+            return args in self.morphs
+        elif name == 'setbodymorph':
+            self.morphs[args[:3]] = args[3]
+        elif name == 'getbodymorph':
+            return self.morphs.get(args, 0.0)
+        elif name == 'clearbodymorph':
+            self.morphs.pop(args, None)
+        elif name in ('getnumtintmasks', 'getnumplayableraces'):
+            return 0
+        elif name == 'ormpaintrows':
+            return [x for x in args[1] if x]
+        elif name in ('ormmenuaction', 'applynodeoverrides', 'ormrecoverquest'):
+            return None
+        else:
+            raise AssertionError(('unexpected call', target, name, args))
+
+    def invoke(self, event, text='', value=0.0):
+        method = self.events[event]
+        self.quest.call(method, event, text, value, None)
+
+    def args(self, name):
+        return [a for _, m, a in self.calls if m == name]
+
+
+def version_tests(scripts):
+    version_contract(scripts)
+    world = World()
+    assert Host(scripts, 'NiOverride', world).call('GetScriptVersion') == 8
+    assert Host(scripts, 'CharGen', world).call('GetScriptVersion') == 4
+    assert Host(scripts, 'RaceMenuBase', world).call('GetScriptVersionRelease') == 7
+    # An older compatibility level preserves the declaration and can still block a client.
+    ni = scripts['nioverride']
+    old = Script(ni.path, ni.raw, instructions=True)
+    old.instructions['', 'getscriptversion'] = [(26, [6])]
+    previous = {**scripts, 'nioverride': old}
+    assert compare(previous, scripts) == ['nioverride.getscriptversion constant result differs']
+    try:
+        version_contract(previous)
+    except ValueError as error:
+        assert 'nioverride.getscriptversion' in str(error)
+    else:
+        raise AssertionError('Old NiOverride level accepted')
+
+
+def quest_tests(scripts):
+    world = World()
+    quest = world.quest = Host(scripts, 'RaceMenuPlugin', world)
+    alias = Host(scripts, 'RaceMenuLoad', world)
+    quest.call('OnInit')
+    methods = [method for _, method in quest.methods]
+    assert methods.index('oninitialized') < methods.index('onstartup')
+    assert quest.fields['::_targetactor_var'] == 'player'
+    assert quest.fields['::_targetactorbase_var'] == 'npc'
+    assert {'RSM_Initialized', 'RSM_Reinitialized', 'RSM_SliderChange', 'RSM_LoadPlugins',
+            'RSM_CategoriesInitialized', 'RSMDT_SendPrefix', 'RSMDT_SendDataRequest'} <= world.events.keys()
+    world.invoke('RSM_CategoriesInitialized')
+    world.invoke('RSM_Initialized')
+    rows = [row.split(';;') for row in world.output['RSM_AddSliders']]
+    assert len(rows) == 20 and all(len(row) == 9 for row in rows)
+    bounds = {row[2]: [round(float(v), 3) for v in row[3:6]] for row in rows}
+    assert len(bounds) == 20 and bounds['ChangeHeight'] == [0.25, 2.0, 0.01]
+    assert bounds['ChangeHeadSize'] == [0.01, 3.0, 0.01]
+    assert bounds['ChangeRightBiceps2'] == [0.1, 2.0, 0.01]
+    assert bounds['ChangeShieldScale'] == [0.1, 3.0, 0.01]
+    assert len(world.output['RSM_AddCategories']) == 1
+    world.invoke('RSM_SliderChange', 'ChangeHeight', 1.2)
+    assert world.args('addnodetransformscale') == [
+        ('player', first, True, 'NPC', 'RSMPlugin', 1.2) for first in (False, True)]
+    world.invoke('RSM_SliderChange', 'ChangeHeight', 1.0)
+    assert world.args('removenodetransformscale') == [
+        ('player', first, True, 'NPC', 'RSMPlugin') for first in (False, True)]
+    assert len(world.args('updatenodetransform')) == 4
+    world.output.clear()
+    world.female = False
+    world.invoke('RSM_Reinitialized')
+    assert len(world.output['RSM_AddSliders']) == 14
+    assert not world.output['RSM_AddCategories']
+    world.output.clear()
+    world.nodes = False
+    world.invoke('RSMDT_SendPrefix', 'EXT')
+    assert 'RSM_SliderChange' not in world.events and 'EXT_SliderChange' in world.events
+    world.invoke('RSMDT_SendMenuName', 'External Menu')
+    world.invoke('RSMDT_SendRootName', '', 0)
+    quest.call('OnReceiveTargetActor', 'second')
+    world.invoke('RSMDT_SendDataRequest', '', 32.0)
+    assert len(world.output['RSM_AddSliders']) == 5 and not world.output['RSM_AddCategories']
+    world.invoke('EXT_SliderChange', 'ChangeHeight', 1.1)
+    assert world.args('addnodetransformscale')[-1][0] == 'second'
+    world.invoke('RSMDT_SendRestore')
+    assert world.menu == {'RaceSex Menu'} and 'EXT_SliderChange' not in world.events
+    assert quest.fields['::_targetactor_var'] == 'player'
+    for event, expected in [('onload', 'on3dloaded'), ('oncellload', 'oncellloaded'),
+                            ('onraceswitchcomplete', 'onchangerace'), ('onplayerloadgame', 'ongamereload')]:
+        quest.methods.clear()
+        alias.call(event)
+        assert expected in [name for _, name in quest.methods]
+    # Add-on bursts cross the 64 element buffer limit. Every row must arrive once.
+    world.output.clear()
+    quest.fields['building'] = True
+    for i in range(139):
+        quest.call('AddWarpaint', str(i), f'test{i}.dds')
+    quest.call('FlushBuffer', 1)
+    assert world.output['RSM_AddWarpaints'] == [f'{i};;test{i}.dds' for i in range(139)]
+    assert quest.fields['paintrows'] is None and not quest.fields['paintcount']
+
+
+def menu_tests(scripts):
+    world = World()
+    main = world.quest = Host(scripts, 'RaceMenu', world)
+    main.call('OnInit')
+    world.events['RSM_ToggleLight'] = 'OnToggleLight'
+    main.call('OnGameReload')
+    assert not world.args('ormrecoverquest')
+    legacy = {'_customhair': True, '_color': -16711936, '_tinttypes': [2],
+              '_tintcolors': [123], '_tinttextures': ['Paint.dds']}
+    for name, value in legacy.items():
+        assert name in scripts['racemenu'].variables
+        main.fields[name] = value
+    main.call('OnGameReload')
+    assert world.args('ormrecoverquest') == [tuple(legacy.values())]
+    assert 'RSM_ToggleLight' not in world.events and 'RSM_ShadersInvalidated' in world.events
+    # UIExtensions registers this alternate name directly by string.
+    main.call('OnCategoriesInitialized', 'TTM_CategoriesInitialized', '', 0., None)
+    assert main.fields['prepared'] and not main.fields['collecting']
+    assert main.methods.count(('racemenubase', 'oncategoryrequest')) == 1
+    world.invoke('RSM_Initialized')
+    assert main.methods.count(('racemenubase', 'oncategoryrequest')) == 1
+    for region in ('Body', 'Face', 'Hand', 'Feet'):
+        assert world.output['RSM_Add' + region + 'Paints'] == [
+            'Default;;Actors\\Character\\Overlays\\Default.dds']
+    world.invoke('RSM_Reinitialized')
+    assert len(world.output['RSM_AddBodyPaints']) == 1
+    world.invoke('RSM_ShadersInvalidated')
+    assert world.args('ormmenuaction')[-1][0] == 'ORM_InvalidateShaders'
+    main.call('OnMenuClose', 'RaceSex Menu')
+    assert not main.fields['building'] and not main.fields['prepared']
+
+
+def wrapper_tests(scripts):
+    world = World()
+    ni = Host(scripts, 'NiOverride', world)
+    key = ('actor', 'M')
+    ni.call('SetMorphValue', *key, -0.5)
+    assert world.morphs == {key+('RSMLegacy',): -0.5}
+    assert ni.call('GetMorphValue', *key) == -0.5
+    ni.call('ClearMorphValue', *key)
+    assert not world.morphs
+    world.morphs[key+('NiOverride',)] = 0
+    ni.call('SetMorphValue', *key, 2.0)
+    assert world.morphs == {key+('NiOverride',): 2.0}
+    world.morphs[key+('RSMLegacy',)] = 0
+    assert ni.call('GetMorphValue', *key) == 0
+    char = Host(scripts, 'CharGen', world)
+    assert char.call('LoadPreset', 'face')
+    assert world.args('loadcharacterpresetex')[-1] == ('player', 'face', None, -1)
+    assert not world.args('getformfromfile')
+    world.mod = 15
+    assert char.call('LoadPreset', 'face')
+    assert world.args('loadcharacterpresetex')[-1] == ('player', 'face', 'hair', -1)
+    world.success = False
+    assert not char.call('LoadPreset', 'missing')
+    assert world.args('sendmodevent') == [('RSM_RequestTintSave', '', 0.0)] * 2
+
+
+def archive_tests(scripts):
+    folder = b'scripts\0'
+    names = b'RaceMenuBase.pex\0'
+    raw = scripts['racemenubase'].raw
+    offset = 36 + 24 + 1 + len(folder) + 16 + len(names)
+    table = struct.pack('<4s8I', b'BSA\0', 105, 36, 3, 1, 1, len(folder), len(names), 0)
+    table += struct.pack('<QIIQ', 0, 1, 0, 60 + len(names)) + bytes([len(folder)]) + folder
+    archive = table + struct.pack('<QII', 0, len(raw), offset) + names + raw
+    assert list(entries(archive, lambda name: name.startswith('scripts\\'))) == [(r'scripts\racemenubase.pex', raw)]
+    assert not list(entries(archive, lambda name: name.endswith('.psc')))
+    padded=struct.pack('<4s8I', b'BSA\0', 105, 36, 3, 1, 1, len(folder), len(names)+10, 0)
+    padded+=struct.pack('<QIIQ', 0, 1, 0, 60+len(names)+10)+bytes([len(folder)])+folder
+    padded+=struct.pack('<QII', 0, len(raw), offset+10)+names
+    assert list(entries(padded+bytes(10)+raw,lambda _: True)) == [(r'scripts\racemenubase.pex', raw)]
+    # Model a game with the parent of Actor available only in the BSA.
+    base = b'ObjectReference'
+    filename = base + b'.pex\0'
+    renamed = re.sub(b'\x00\x0cRaceMenuBase', lambda _: struct.pack('>H', len(base)) + base,
+                     raw, flags=re.I)
+    new_table = struct.pack('<4s8I', b'BSA\0', 105, 36, 3, 1, 1, len(folder), len(filename), 0)
+    new_table += struct.pack('<QIIQ', 0, 1, 0, 60 + len(filename)) + bytes([len(folder)]) + folder
+    cursor = len(new_table) + 16 + len(filename)
+    fallback = new_table + struct.pack('<QII', 0, len(renamed), cursor) + filename + renamed
+    assert 'objectreference' in engine(Path(__file__).parent / 'missing-loose-scripts', fallback)
+    for invalid in (archive[:32], archive[:-1], archive.replace(b'BSA', b'BAD'),
+                    padded + bytes(9) + b'x' + raw,
+                    table + struct.pack('<QII', 0, 1, offset-1) + names + raw):
+        try:
+            list(entries(invalid, lambda _: True))
+        except ValueError:
+            continue
+        raise AssertionError('Malformed script archive accepted')
+
+
+if __name__ == '__main__':
+    scripts = providers(Path(sys.argv[1]), instructions=True)
+    assert native_contract(scripts) == 190
+    assert not compare(scripts, scripts)
+    archive_tests(scripts)
+    version_tests(scripts)
+    quest_tests(scripts)
+    menu_tests(scripts)
+    wrapper_tests(scripts)
+    for script in scripts.values():
+        for raw in (script.raw[:16], script.raw[:-1], script.raw + b'x'):
+            try:
+                Script(script.path, raw)
+            except ValueError:
+                continue
+            raise AssertionError('Malformed PEX accepted')
+    print('190 native contracts, compiled quests, aliases, both cameras, target routing, paint and wrappers passed')
