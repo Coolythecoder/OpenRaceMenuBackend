@@ -482,6 +482,7 @@ Imported decode(std::string_view bytes,bool importing)
         require(parts.size() < Editor::maxMeshes && vertices <= Editor::maxPoints && faces <= Editor::maxTriangles &&
             shape->GetNumVertices() <= 65535,"Head geometry exceeds limits");
         Surface part;
+        part.shaderlessTemplate=file.GetShader(shape)==nullptr;
         part.name = shape->name.get();
         if (part.name.empty()) part.name = "Head part "+std::to_string(parts.size()+1);
         require(part.name.size() <= 1024 && !part.name.contains('\0'),"Invalid head part name");
@@ -563,6 +564,9 @@ std::optional<sculpt::Surface> capture(std::string_view nif,std::string_view nam
         choice.consider(&part,part.name,!vertices || part.points.size()==vertices);
     auto* match=choice.get();
     if (!match) return {};
+    // Keep the template for mirror pairing before applying character-specific
+    // face morphs. Both sets of positions use this shape's NIF transform.
+    if (!neutral.empty()) match->mirrorReference=match->points;
     for (std::size_t i=0; i<neutral.size(); ++i) {
         const auto p = match->basis.transform(neutral[i]);
         if (!finite(p)) return {};

@@ -382,8 +382,10 @@ def main():
     if not (folders or archives):
         parser.error('Provide at least one input folder, archive or staging root')
     scripts = providers(options.build / 'scripts', instructions=True)
-    info, identity, flags = version_info((options.build / 'OpenRaceMenuNative.dll').read_bytes())
-    assert identity == b'skee' and flags == (2, 5) and info[0] == 1
+    bridge = (options.build / 'OpenRaceMenuNative.dll').read_bytes()
+    info, identity, flags = version_info(bridge)
+    assert identity == b'skee' and flags in {(2, 5), (0, 0)} and info[0] == 1
+    version_info(bridge, legacy=flags == (0, 0))
     audit(records(folders, archives), scripts, engine(options.engine, options.engine_archive), info[1],
           options.build / 'NativeAPITests.exe' if options.replay else None)
 

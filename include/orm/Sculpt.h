@@ -33,6 +33,24 @@ struct Surface {
     std::vector<UV> uv;
     std::uint32_t wireColor{0xffc0e2ff};
     bool morphable{}, locked{}, visible{true}, wireframe{}, primary{};
+    // Optional undeformed NIF positions in the same vertex order and head
+    // coordinates as points. Consumed once, when the editor builds topology.
+    std::vector<Vec3> mirrorReference;
+    // Only a decoded NIF can establish that the shape had no shader.
+    bool shaderlessTemplate{};
+    [[nodiscard]] bool physicsHelper(bool extraPart,bool liveShader) const
+    {
+        return extraPart && !primary && !morphable && shaderlessTemplate && !liveShader;
+    }
+};
+
+struct MirrorPlane {
+    Vec3 normal{1,0,0};
+    float offset{};
+    [[nodiscard]] float distance(Vec3 p) const;
+    [[nodiscard]] Vec3 point(Vec3 p) const;
+    [[nodiscard]] Vec3 vector(Vec3 delta) const;
+    [[nodiscard]] Vec3 tangent(Vec3 delta) const;
 };
 
 struct Mesh {
@@ -50,6 +68,10 @@ struct Mesh {
     // Two other corners per incident face. Repetition preserves face multiplicity.
     std::vector<std::vector<std::uint16_t>> neighbors;
     std::vector<std::uint16_t> seam;
+    // Reciprocal partners of welded vertices. A self match is on the midline.
+    static constexpr std::uint16_t unpaired = 0xffffU;
+    std::vector<std::uint16_t> mirror;
+    MirrorPlane plane;
     std::uint64_t revision{1};
     void rebuild();
     [[nodiscard]] SculptHost offsets() const;
@@ -167,7 +189,8 @@ private:
         Vec3 before, after;
     };
     struct Change {Action action; std::vector<Delta> deltas;};
-    struct Handle {std::uint16_t i; float weight; bool reflected;};
+    enum class Side { primary, paired, midline, fallback };
+    struct Handle {std::uint16_t i,source; float weight; Side side;};
     std::optional<Hit> cast(Vec3 start, Vec3 forward, bool editableOnly) const;
     void remember(std::uint16_t i);
     std::vector<Handle> affected(const Hit& hit) const;

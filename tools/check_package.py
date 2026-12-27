@@ -68,7 +68,7 @@ def movie_contract(source, dll, frontend):
     print("Verified", direct, "frontend bindings and", len(bound), "total Scaleform bindings.")
 
 
-def version_info(dll):
+def version_info(dll, *, legacy=None):
     pe = struct.unpack_from("<I", dll, 0x3c)[0]
     assert dll[pe:pe+4] == b"PE\0\0"
     machine, nsec = struct.unpack_from("<HH", dll, pe+4)
@@ -92,17 +92,21 @@ def version_info(dll):
         exports[dll[pos:dll.index(b"\0", pos)]] = offset(struct.unpack_from("<I", dll, offset(func)+ordinal*4)[0])
     start = exports[b"SKSEPlugin_Version"]
     assert b"SKSEPlugin_Load" in exports
+    if legacy is not None:
+        assert (b"SKSEPlugin_Query" in exports) == legacy
+        versions = struct.unpack_from("<16I", dll, start+0x30C)
+        assert versions == ((0x01050610 if legacy else 0),) + (0,) * 15
     return (struct.unpack_from("<II", dll, start), dll[start+8:start+264].split(b"\0", 1)[0],
             struct.unpack_from("<II", dll, start+0x304))
 
 
-def metadata(dll, version, name):
-    info, identity, flags = version_info(dll)
+def metadata(dll, version, name, legacy):
+    info, identity, flags = version_info(dll, legacy=legacy)
     major, minor, patch = map(int, version.split("."))
     assert info == (1, major << 24 | minor << 16 | patch << 4)
     assert identity == name.encode()
-    assert flags == (2, 5)
-    print("Verified x64 plugin", name, version, "and AE Address Library flags.")
+    assert flags == ((0, 0) if legacy else (2, 5))
+    print("Verified x64 plugin", name, version, "for", "1.5.97" if legacy else "AE")
 
 
 def main():
@@ -110,6 +114,7 @@ def main():
         raise RuntimeError("Run without -O for verification")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, default=Path("build/plugin"))
+    parser.add_argument("--se-build", type=Path, help="Check the 1.5.97 ZIP against this build and the shared source and masters")
     parser.add_argument("--candidates", action="store_true", help="Verify unpublished build output")
     parser.add_argument("--frontend", type=Path)
     args = parser.parse_args()
@@ -117,7 +122,12 @@ def main():
     version = re.search(r"project\(OpenRaceMenuBackend VERSION ([0-9.]+)", Path("CMakeLists.txt").read_text())[1]
     assert json.loads(Path("vcpkg.json").read_text())["version-semver"] == version
     archives = p / "candidates" if args.candidates else p
-    mod = archives / f"OpenRaceMenuBackend-{version}.zip"
+    legacy = args.se_build is not None
+    suffix = "-se-1.5.97" if legacy else ""
+    mod = archives / f"OpenRaceMenuBackend-{version}{suffix}.zip"
+    frontend = args.frontend or p/"_deps"/"openrm_frontend-src"
+    if legacy:
+        p = args.se_build
     src = archives / f"OpenRaceMenuBackend-{version}-source.zip"
     from check_configuration import check as check_configuration
     check_configuration()
@@ -168,10 +178,9 @@ def main():
             assert files == set(tracked.splitlines()), files ^ set(tracked.splitlines())
         print("Verified main, masters and source archives,", len(files), "source files,", len(plugins), "plugins and", len(scripts), "scripts.")
         dll = package.read("SKSE/Plugins/OpenRaceMenuBackend.dll")
-        metadata(dll, version, "OpenRaceMenuBackend")
-        metadata(package.read("SKSE/Plugins/OpenRaceMenuNative.dll"), version, "skee")
-        metadata(package.read("SKSE/Plugins/OpenRaceMenu.dll"), "1.0.1", "OpenRaceMenu")
-        frontend = args.frontend or p/"_deps"/"openrm_frontend-src"
+        metadata(dll, version, "OpenRaceMenuBackend", legacy)
+        metadata(package.read("SKSE/Plugins/OpenRaceMenuNative.dll"), version, "skee", legacy)
+        metadata(package.read("SKSE/Plugins/OpenRaceMenu.dll"), "1.0.1", "OpenRaceMenu", legacy)
         movie_contract(source, dll, frontend/"source/actionscript/OpenRaceMenu/openracemenu")
 
 

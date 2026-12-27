@@ -2,6 +2,7 @@
 // Keep this compatibility endpoint separate from the backend's own identity.
 #include <RE/Skyrim.h>
 #include "../plugin/Configuration.h"
+#include "orm/RuntimeTarget.h"
 #include <SKSE/SKSE.h>
 #include <REX/W32/KERNEL32.h>
 
@@ -54,15 +55,13 @@ SKSE_PLUGIN_VERSION = [] {
     version.PluginName("skee");
     version.AuthorName("OpenRaceMenuBackend compatibility bridge");
     version.PluginVersion(REL::Version{ORM_VERSION_MAJOR, ORM_VERSION_MINOR, ORM_VERSION_PATCH, 0});
-    version.UsesAddressLibrary();
-    version.UsesUpdatedStructs();
+    orm::runtime::metadata(version);
     return version;
 }();
 
 SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* skse)
 {
-    if (!skse || skse->IsEditor() || skse->RuntimeVersion() < REL::Version{1, 6, 640, 0} ||
-        skse->RuntimeVersion() >= REL::Version{1, 8, 0, 0}) return false;
+    if (!orm::runtime::accepts(skse)) return false;
     // Avoid competing for the same message address, including when this
     // DLL would be loaded before the original RaceMenu plugin.
     std::error_code ec;

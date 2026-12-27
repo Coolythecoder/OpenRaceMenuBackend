@@ -9,8 +9,15 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static",
-        "ORM_BUILD_PLUGIN": "ON"
+        "ORM_BUILD_PLUGIN": "ON",
+        "ORM_SKYRIM_1597": "OFF"
       }
+    },
+    {
+      "name": "plugin-se",
+      "inherits": "plugin",
+      "binaryDir": "${sourceDir}/build/plugin-se",
+      "cacheVariables": { "ORM_SKYRIM_1597": "ON" }
     },
     {
       "name": "core-debug",
@@ -35,12 +42,14 @@
     }
   ],
   "buildPresets": [
+    { "name": "plugin-se", "configurePreset": "plugin-se" },
     { "name": "core-debug", "configurePreset": "core-debug" },
     { "name": "plugin-debug", "configurePreset": "plugin-debug" },
     { "name": "plugin", "configurePreset": "plugin" },
     { "name": "core", "configurePreset": "core" }
   ],
   "testPresets": [
+    { "name": "plugin-se", "configurePreset": "plugin-se", "output": { "outputOnFailure": true } },
     { "name": "core-debug", "configurePreset": "core-debug", "output": { "outputOnFailure": true } },
     { "name": "plugin-debug", "configurePreset": "plugin-debug", "output": { "outputOnFailure": true } },
     { "name": "plugin", "configurePreset": "plugin", "output": { "outputOnFailure": true } },

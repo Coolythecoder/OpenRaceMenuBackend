@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from check_install import FRONTEND, RUNTIME, MASTERS, check, masters
+from fomod import build_installer, installer_name
 
 
 def plugin(*needs):
@@ -351,9 +352,69 @@ def frontend_test(root, data):
         assert any("ZIP lacks" in err for err in check(data, frontend=ui).errors)
 
 
+def fomod_test(root):
+    data = root / "Data"
+    version = "1.1.0"
+    archive = root / installer_name(version)
+    assert archive.name == "OpenRaceMenuBackend-1.1-fomod.zip"
+    assert installer_name("1.1.1") == "OpenRaceMenuBackend-1.1.1-fomod.zip"
+    logs = root / "logs"
+    put(logs / "OpenRaceMenuBackend.log",
+        b"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v1-0-2-0 (Skyrim 1.5.97)\n")
+    for name in FRONTEND:
+        put(data / name)
+    base = "OpenRaceMenuBackend-" + version
+    standalone = root / (base + "-se-1.5.97.zip")
+    for path, dll in ((standalone, b"se"), (root / (base + ".zip"), b"ae")):
+        with ZipFile(path, "w") as output:
+            for name in RUNTIME:
+                output.writestr(name, dll if name.endswith(".dll") else b"x")
+                if not name.endswith(".dll"):
+                    put(data / name)
+    with ZipFile(root / (base + "-masters.zip"), "w") as output:
+        for name in MASTERS:
+            output.writestr(name, plugin("Skyrim.esm"))
+            output.writestr("SEQ/" + Path(name).stem + ".seq", b"x")
+    build_installer(root, version)
+    with ZipFile(archive, "a") as output:
+        output.writestr("Common/../../outside", b"ignored")
+    with ZipFile(archive) as package:
+        for content, runtime in ((b"ae", "1.6.640"), (b"se", "1.5.97")):
+            for name in RUNTIME[:3]:
+                put(data / name, content)
+            before = snapshot(root)
+            result = check(data, package=package, logs=logs)
+            assert not result.errors and result.matched == len(RUNTIME)
+            assert any("FOMOD selection for Skyrim " + runtime in note for note in result.notes)
+            assert any("cannot verify runtime behavior of the supplied 1.1.0" in note for note in result.notes)
+            assert snapshot(root) == before
+        put(data / MASTERS[0], plugin("Skyrim.esm"))
+        put(data / "SEQ/RaceMenu.seq")
+        assert check(data, package=package).matched == len(RUNTIME) + 2
+        put(data / "SEQ/RaceMenu.seq", b"changed")
+        assert any("RaceMenu.seq" in msg for msg in check(data, package=package).errors)
+        put(data / RUNTIME[0], b"ae")
+        assert any("exactly one matching" in msg for msg in check(data, package=package).errors)
+        put(data / RUNTIME[0], b"se")
+        put(data / "SEQ/RaceMenu.seq")
+    with ZipFile(standalone) as package:
+        result = check(data, package=package, logs=logs)
+        assert not result.errors and result.matched == len(RUNTIME)
+        assert any("cannot verify runtime behavior of the supplied 1.1.0" in note for note in result.notes)
+    with ZipFile(standalone, "a") as output:
+        output.writestr("Scripts/Extra.pex", b"unexpected")
+    try:
+        build_installer(root, version)
+    except ValueError as error:
+        assert "differ only" in str(error)
+    else:
+        raise AssertionError("Incompatible shared payloads must stop the installer build")
+
+
 def main():
     with TemporaryDirectory() as temp:
         root = Path(temp)
+        fomod_test(root / "installer")
         data = root / "Data"
         missing = check(data)
         assert missing.errors

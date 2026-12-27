@@ -12,7 +12,6 @@ namespace {
 Vec3 operator+(Vec3 a,Vec3 b) {return {a.x+b.x,a.y+b.y,a.z+b.z};}
 Vec3 operator-(Vec3 a,Vec3 b) {return {a.x-b.x,a.y-b.y,a.z-b.z};}
 Vec3 operator*(Vec3 a,float f) {return {a.x*f,a.y*f,a.z*f};}
-Vec3 reflect(Vec3 a) {return {-a.x,a.y,a.z};}
 float dot(Vec3 a,Vec3 b) {return a.x*b.x+a.y*b.y+a.z*b.z;}
 Vec3 cross(Vec3 a,Vec3 b) {return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 float squared(Vec3 v) {return dot(v,v);}
@@ -109,7 +108,166 @@ void topology(Mesh& mesh)
     }
 }
 
+// A head may contain thousands of points. Partition the welded vertex IDs
+// once as a k-d tree to find reflected neighbors without an all-pairs scan.
+using Vertices = std::span<std::uint16_t>;
+float coordinate(Vec3 p,unsigned axis) {return axis==0 ? p.x : axis==1 ? p.y : p.z;}
+
+void partition(Vertices ids,std::span<const Vec3> points,unsigned axis=0)
+{
+    if (ids.size()<2) return;
+    const auto mid=ids.size()/2;
+    std::nth_element(ids.begin(),ids.begin()+mid,ids.end(),[&](auto i,auto j) {
+        const auto x=coordinate(points[i],axis),y=coordinate(points[j],axis);
+        return x==y ? i<j : x<y;
+    });
+    partition(ids.first(mid),points,(axis+1)%3);
+    partition(ids.subspan(mid+1),points,(axis+1)%3);
+}
+
+void nearest(Vertices ids,std::span<const Vec3> points,Vec3 target,
+    float& distance2,std::uint16_t& best,std::uint16_t exclude=Mesh::unpaired,unsigned axis=0)
+{
+    if (ids.empty()) return;
+    const auto mid=ids.size()/2;
+    const auto i=ids[mid];
+    const auto delta=target-points[i];
+    const auto d2=squared(delta);
+    if (i!=exclude && (d2<distance2 || (d2==distance2 && i<best))) {
+        distance2=d2;
+        best=i;
+    }
+    const auto split=coordinate(delta,axis);
+    auto nearSide=ids.first(mid),farSide=ids.subspan(mid+1);
+    if (split>0) std::swap(nearSide,farSide);
+    nearest(nearSide,points,target,distance2,best,exclude,(axis+1)%3);
+    if (split*split<=distance2) nearest(farSide,points,target,distance2,best,exclude,(axis+1)%3);
+}
+
+float median(std::vector<float>& values)
+{
+    auto middle=values.begin()+values.size()/2;
+    std::nth_element(values.begin(),middle,values.end());
+    return *middle;
+}
+
+// A small tilt in the stock head's center plane is enough to shift a
+// high-density nose by a vertex. Estimate the plane from widely separated
+// reciprocal matches. Closely spaced nostrils are poor orientation anchors.
+MirrorPlane fitPlane(Vertices ids,std::span<const Vec3> points)
+{
+    float width=0;
+    for (auto i:ids) width=std::max(width,std::abs(points[i].x));
+    if (width<1.e-5F) return {};
+    std::vector<Vec3> normals,centers;
+    std::vector<float> y,z,offsets;
+    const MirrorPlane initial;
+    for (auto i:ids) {
+        if (points[i].x<0.6F*width) continue;
+        auto j=Mesh::unpaired;
+        auto d2=0.01F*width*width;
+        nearest(ids,points,initial.point(points[i]),d2,j);
+        if (j==Mesh::unpaired) continue;
+        auto back=Mesh::unpaired;
+        d2=0.01F*width*width;
+        nearest(ids,points,initial.point(points[j]),d2,back);
+        if (back!=i) continue;
+        const auto n=unit(points[i]-points[j]);
+        normals.push_back(n);
+        centers.push_back((points[i]+points[j])*0.5F);
+        y.push_back(n.y/n.x);
+        z.push_back(n.z/n.x);
+    }
+    // Small parts and one-sided or irregular meshes retain the X plane.
+    if (normals.size()<12) return {};
+    const auto normal=unit({1,median(y),median(z)});
+    for (auto center:centers) offsets.push_back(dot(center,normal));
+    const MirrorPlane plane{normal,median(offsets)};
+    std::size_t support=0;
+    for (std::size_t i=0;i<centers.size();++i) {
+        if (squared(normals[i]-normal)<0.005F*0.005F &&
+            std::abs(plane.distance(centers[i]))<width*0.004F) ++support;
+    }
+    return support*5>=normals.size()*3 ? plane : initial;
+}
+
+void pairMirrors(Mesh& mesh,std::span<const Vec3> points)
+{
+    std::vector<std::uint16_t> ids;
+    for (std::size_t i=0;i<points.size();++i)
+        if (!mesh.neighbors[i].empty()) ids.push_back(static_cast<std::uint16_t>(i));
+    partition(ids,points);
+    mesh.plane=fitPlane(ids,points);
+    std::vector<std::uint16_t> candidates(points.size(),Mesh::unpaired);
+    std::vector<float> spacingAt(points.size());
+    for (const auto i:ids) {
+        const auto lateral=mesh.plane.distance(points[i]);
+        if (lateral==0) {
+            candidates[i]=i;
+            continue;
+        }
+        // Head templates aren't exactly symmetric. Limit the search to half
+        // the local edge spacing so a missing partner doesn't grab a distant
+        // vertex. Only accept self matches very close to the symmetry plane.
+        const auto& adjacent=mesh.neighbors[i];
+        float spacing=0;
+        for (const auto j:adjacent) spacing+=std::sqrt(squared(points[i]-points[j]));
+        spacing/=float(adjacent.size());
+        if (spacing==0) continue;
+        spacingAt[i]=spacing;
+        auto d2=spacing*spacing*0.25F;
+        nearest(ids,points,mesh.plane.point(points[i]),d2,candidates[i]);
+        const auto j=candidates[i];
+        if (j==Mesh::unpaired) continue;
+        if (i==j ? std::abs(lateral)>0.05F*spacing : lateral*mesh.plane.distance(points[j])>=0)
+            candidates[i]=Mesh::unpaired;
+    }
+    // Require reciprocal matches. The map stays fixed across all strokes,
+    // imports and undo operations, including prior asymmetric sculpt edits.
+    mesh.mirror.assign(points.size(),Mesh::unpaired);
+    for (const auto i:ids) {
+        const auto j=candidates[i];
+        if (j!=Mesh::unpaired && candidates[j]==i) mesh.mirror[i]=j;
+    }
+
+    // Dense nostrils can have two points nearest to a single counterpart.
+    // Try the remaining points without stealing an established pair. Require
+    // two independently matched neighbors before bridging a wider gap.
+    std::vector<std::uint16_t> remaining;
+    for (auto i:ids) if (mesh.mirror[i]==Mesh::unpaired && spacingAt[i]>0) remaining.push_back(i);
+    partition(remaining,points);
+    for (auto i:remaining) {
+        auto& candidate=candidates[i];
+        candidate=Mesh::unpaired;
+        const auto lateral=mesh.plane.distance(points[i]);
+        const auto radius=0.8F*spacingAt[i];
+        auto d2=radius*radius;
+        std::uint16_t j=Mesh::unpaired;
+        const bool centered=std::abs(lateral)<=0.12F*spacingAt[i];
+        nearest(remaining,points,mesh.plane.point(points[i]),d2,j,centered ? Mesh::unpaired : i);
+        if (j==Mesh::unpaired || (i!=j && lateral*mesh.plane.distance(points[j])>=0)) continue;
+        const auto& other=mesh.neighbors[j];
+        if (other.size()>64) continue;
+        auto anchor=Mesh::unpaired;
+        for (auto k:mesh.neighbors[i]) {
+            const auto opposite=mesh.mirror[k];
+            if (k==anchor || opposite==Mesh::unpaired || std::ranges::find(other,opposite)==other.end()) continue;
+            if (anchor!=Mesh::unpaired) {candidate=j;break;}
+            anchor=k;
+        }
+    }
+    for (auto i:remaining) {
+        const auto j=candidates[i];
+        if (j!=Mesh::unpaired && candidates[j]==i) mesh.mirror[i]=j;
+    }
+}
+
 }  // namespace
+
+float MirrorPlane::distance(Vec3 p) const {return dot(p,normal)-offset;}
+Vec3 MirrorPlane::point(Vec3 p) const {return p-normal*(2*distance(p));}
+Vec3 MirrorPlane::vector(Vec3 d) const {return d-normal*(2*dot(d,normal));}
+Vec3 MirrorPlane::tangent(Vec3 d) const {return d-normal*dot(d,normal);}
 
 Vec3 Basis::vector(Vec3 p) const {return x*p.x+y*p.y+z*p.z;}
 Vec3 Basis::localVector(Vec3 p) const
@@ -202,8 +360,10 @@ bool Editor::add(Surface surface,const SculptHost* initial)
     if (!history_.empty() || gesture_ != Gesture::none || meshes_.size() >= maxMeshes ||
         count < 3 || count > 65535 || count + totalPoints_ > maxPoints || surface.triangles.empty() ||
         surface.triangles.size() > maxTriangles-totalFaces_ || !surface.basis.valid() ||
-        (!surface.uv.empty() && surface.uv.size() != count)) return false;
+        (!surface.uv.empty() && surface.uv.size() != count) ||
+        (!surface.mirrorReference.empty() && surface.mirrorReference.size() != count)) return false;
     for (auto point : surface.points) if (!finite(point)) return false;
+    for (auto point : surface.mirrorReference) if (!finite(point)) return false;
     for (auto uv : surface.uv) if (!std::isfinite(uv.u) || !std::isfinite(uv.v)) return false;
     for (const auto& t : surface.triangles) for (auto i : t) if (i >= count) return false;
     if (surface.host.empty()) surface.morphable = false;
@@ -229,8 +389,10 @@ bool Editor::add(Surface surface,const SculptHost* initial)
         }
     }
     mesh.masked.assign(count,0);
+    const auto reference=std::move(surface.mirrorReference);
     mesh.surface = std::move(surface);
     topology(mesh);
+    if (mesh.surface.morphable) pairMirrors(mesh,reference.empty() ? mesh.rest : reference);
     mesh.rebuild();
     totalPoints_ += static_cast<Index>(count);
     totalFaces_ += static_cast<Index>(mesh.surface.triangles.size());
@@ -273,7 +435,8 @@ std::optional<Hit> Editor::pick(Point screen,bool editableOnly) const
     if (!first || !editableOnly || !brush().mirror) return first;
     // Reflect the camera ray, not the hit point. The opposite cheek can
     // have a different depth or no geometry. Keep this stroke on one part.
-    const auto other = cast(reflect(start), reflect(forward), true);
+    const auto& plane=meshes_[first->mesh].plane;
+    const auto other = cast(plane.point(start), plane.vector(forward), true);
     if (other && other->mesh == first->mesh) first->opposite = other->point;
     return first;
 }
@@ -361,13 +524,38 @@ std::vector<Editor::Handle> Editor::affected(const Hit& hit) const
     const auto radius2 = settings.radius*settings.radius;
     for (std::size_t i=0; i<points.size(); ++i) {
         if (!masking && mesh.masked[i]) continue;
-        if (tool_==Tool::smooth && mesh.boundary[mesh.seam[i]]) continue;
-        const auto a = squared(points[i]-hit.point);
-        const auto b = settings.mirror && hit.opposite ? squared(points[i]-*hit.opposite) : a;
-        const auto distance2 = std::min(a,b);
+        const auto root=mesh.seam[i];
+        if (tool_==Tool::smooth && mesh.boundary[root]) continue;
+        auto source=static_cast<std::uint16_t>(i);
+        auto side=Side::primary;
+        auto distance2=squared(points[i]-hit.point);
+        if (settings.mirror) {
+            if (mesh.neighbors[root].empty()) continue;
+            const auto partner=mesh.mirror[root];
+            if (partner!=Mesh::unpaired) {
+                // Choose one source for both sides, even where the footprints
+                // overlap at the nose. Break exact ties consistently toward +X.
+                const auto a=squared(points[root]-hit.point);
+                const auto b=squared(points[partner]-hit.point);
+                const auto x=points[root].x,partnerX=points[partner].x;
+                const bool preferPartner=x==partnerX ? partner<root : partnerX>x;
+                source=(b<a || (a==b && preferPartner)) ? partner : root;
+                distance2=std::min(a,b);
+                if (root==partner) side=Side::midline;
+                else if (root!=source) side=Side::paired;
+            } else if (hit.opposite) {
+                // A genuinely asymmetric part may have no corresponding
+                // vertex. Keep the previous reflected-ray brush there.
+                const auto b=squared(points[i]-*hit.opposite);
+                if (b<distance2) {
+                    side=Side::fallback;
+                    distance2=b;
+                }
+            }
+        }
         if (distance2 > radius2) continue;
         const auto weight=masking ? 1.F : settings.influence(std::sqrt(distance2));
-        if (weight > 0) handles.push_back({static_cast<std::uint16_t>(i),weight,b < a});
+        if (weight > 0) handles.push_back({static_cast<std::uint16_t>(i),source,weight,side});
     }
     return handles;
 }
@@ -399,33 +587,43 @@ bool Editor::paint(const Hit& hit)
     if (scope.empty()) return false;
     std::vector<Vec3> next;
     if (tool_ == Tool::smooth) next = points;
-    // Average the unit vertex normals in each brush footprint separately.
-    // Mirrored strokes can sit on surfaces with different orientations.
+    // Paired vertices share one source normal, even if the two sides have
+    // different triangle diagonals. Only unmatched vertices use a second
+    // brush direction. Protected targets never receive an edit.
     Vec3 directions[2]{};
     if (tool_==Tool::inflate || tool_==Tool::deflate) {
-        for (const auto& h:scope) directions[h.reflected]=directions[h.reflected]+mesh.normals[h.i];
+        for (const auto& h:scope) {
+            if (settings.mirror && h.i!=mesh.seam[h.i]) continue;
+            if (h.side==Side::paired && !mesh.masked[h.source]) continue;
+            auto& direction=directions[h.side==Side::fallback];
+            direction=direction+mesh.normals[h.source];
+        }
         for (auto& dir:directions) if (squared(dir)>1.e-16F) dir=unit(dir);
     }
     // Average adjacent face centroids in a snapshot so welded seams stay closed.
-    for (const auto& [i,weight,mirrored] : scope) {
+    for (const auto& [i,source,weight,side] : scope) {
         remember(i);
         if (tool_ == Tool::mask || tool_ == Tool::unmask) {
             mesh.masked[i] = tool_ == Tool::mask ? 1 : 0;
             continue;
         }
         const auto amount = settings.strength*weight;
-        auto value = points[i];
+        Vec3 shift;
         if (tool_ == Tool::smooth) {
-            const auto& adjacent = mesh.neighbors[mesh.seam[i]];
+            const auto& adjacent = mesh.neighbors[mesh.seam[source]];
             if (adjacent.empty()) continue;
             Vec3 sum{};
             for (auto n : adjacent) sum = sum+points[n];
-            const auto center=(value+sum*(2.F/float(adjacent.size())))*(1.F/3.F);
-            value = value + (center-value)*amount;
+            const auto center=(points[source]+sum*(2.F/float(adjacent.size())))*(1.F/3.F);
+            shift=(center-points[source])*amount;
         } else {
             const auto sign = tool_ == Tool::deflate ? -1.F : 1.F;
-            value = value + directions[mirrored]*(sign*amount);
+            shift=directions[side==Side::fallback]*(sign*amount);
         }
+        // Reflect only the new displacement, preserving any existing asymmetry.
+        if (side==Side::paired) shift=mesh.plane.vector(shift);
+        if (side==Side::midline) shift=mesh.plane.tangent(shift);
+        const auto value=points[i]+shift;
         if (!finite(mesh.surface.basis.localVector(value-mesh.rest[i]),1000)) continue;
         if (tool_ == Tool::smooth) next[i] = value;
         else points[i] = value;
@@ -443,12 +641,13 @@ void Editor::move(Point screen)
     // Depth affects picking, while the same drag has the same strength at
     // every zoom. Use the initial press so successive events do not stack.
     const auto offset = view_.axes().vector({screen.x-origin_.x, 0, origin_.y-screen.y});
-    for (const auto& [i,weight,mirrored] : handles_) {
+    for (const auto& h : handles_) {
+        const auto i=h.i;
         remember(i);
         const auto& before = changes_[marked_[i]].before;
-        auto shift = mirrored ? reflect(offset) : offset;
-        if (brush().mirror && std::abs(before.x) < 1.e-5F) shift.x = 0;
-        const auto next = before + shift*(weight*brush().strength);
+        auto shift = h.side==Side::paired || h.side==Side::fallback ? mesh.plane.vector(offset) : offset;
+        if (h.side==Side::midline) shift=mesh.plane.tangent(shift);
+        const auto next = before + shift*(h.weight*brush().strength);
         if (finite(mesh.surface.basis.localVector(next-mesh.rest[i]),1000)) mesh.surface.points[i] = next;
     }
     mesh.rebuild();
@@ -491,7 +690,7 @@ bool Editor::drag(Gesture kind,Point screen, Sampling sampling)
             hover_ = anchor_;
             const auto shift = view_.plane(screen,anchor_->depth)-view_.plane(origin_,anchor_->depth);
             hover_->point = anchor_->point + shift;
-            if (anchor_->opposite) hover_->opposite = *anchor_->opposite + reflect(shift);
+            if (anchor_->opposite) hover_->opposite = *anchor_->opposite + meshes_[active_].plane.vector(shift);
         } else if (sampling == Sampling::single) {
             hover_ = pick(screen);
             if (hover_) paint(*hover_);

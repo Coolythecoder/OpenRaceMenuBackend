@@ -12,6 +12,8 @@
 #include <wrl/client.h>
 #include <algorithm>
 #include <filesystem>
+#include <fcntl.h>
+#include <io.h>
 #include <fstream>
 #include <iostream>
 #include <string_view>
@@ -242,6 +244,118 @@ int replay(ID3D11Device* device,const char* nif,std::string_view host,orm::Appea
     return 0;
 }
 
+// Pipe a single human head from an archive or loose mesh. No file is created.
+// Use the protruding tip on the front (+Y), not the center of the viewport.
+int mirrorView(ID3D11Device* device)
+{
+    using namespace orm;
+    using namespace orm::sculpt;
+    using namespace orm::graphics;
+    _setmode(_fileno(stdin),_O_BINARY);
+    const std::string bytes{std::istreambuf_iterator<char>(std::cin),{}};
+    auto shapes=head::read(bytes);
+    if (shapes.size()!=1 || shapes.front().points.empty()) return 80;
+    auto& shape=shapes.front();
+    shape.primary=shape.morphable=true;
+    shape.host=shape.name+".tri";
+    const auto rest=shape.points;
+    const auto tip=*std::ranges::max_element(rest,{},&Vec3::y);
+    Editor editor;
+    if (!editor.add(std::move(shape))) return 81;
+    editor.frame();
+    const auto& mesh=editor.meshes().front();
+    const auto& positions=mesh.surface.points;
+    SculptView renderer;
+    auto texture=renderer.create(device,editor,std::vector<Paint>(1));
+    if (!texture) return 82;
+    const auto original=pixels(texture);
+    if (original.size()!=1024*1024) return 83;
+    std::size_t pairs=0,center=0,fallback=0,renders=0;
+    float worst=0;
+    for (auto tool:{Tool::inflate,Tool::deflate,Tool::smooth,Tool::move}) {
+        const auto id=static_cast<Index>(tool);
+        if (!editor.select(id) || !editor.setBrush(id,{1.65F,0.08F,1.F,true})) return 84;
+        for (float dx:{-0.75F,0.F,0.75F}) {
+            const auto p=editor.camera().project({tip.x+dx,tip.y,tip.z});
+            const Point touch{p.x,p.y};
+            if (!editor.begin(Gesture::paint,touch)) return 85;
+            if (tool==Tool::move && !editor.drag(Gesture::paint,{touch.x+3,touch.y+3})) return 86;
+            if (!editor.end(Gesture::paint)) return 87;
+            editor.point({0,0});  // exclude the brush outline from pixel comparisons
+            const auto delta=[&](std::size_t i) {
+                const auto a=positions[i],b=rest[i];
+                return Vec3{a.x-b.x,a.y-b.y,a.z-b.z};
+            };
+            const auto before=pairs;
+            for (std::size_t i=0;i<positions.size();++i) {
+                if (positions[i]==rest[i] || mesh.seam[i]!=i) continue;
+                const auto j=mesh.mirror[i];
+                if (j==Mesh::unpaired) {++fallback; continue;}
+                if (mesh.mirror[j]!=i) return 88;
+                if (i==j) ++center;
+                else ++pairs;
+                const auto a=mesh.plane.vector(delta(i)),b=delta(j);
+                worst=std::max({worst,std::abs(a.x-b.x),std::abs(a.y-b.y),std::abs(a.z-b.z)});
+            }
+            if (before==pairs || worst>1.e-5F || !renderer.draw(editor) || pixels(texture)==original) return 89;
+            if (editor.undo()!=-1 || positions!=rest || !renderer.draw(editor) || pixels(texture)!=original) return 90;
+            ++renders;
+        }
+    }
+    std::cout<<mesh.surface.name<<" WARP strokes="<<renders<<" paired vertex changes="<<pairs
+             <<" center="<<center<<" fallback="<<fallback<<" max error="<<worst
+             <<". Undo restored all vertices and pixels.\n";
+    return 0;
+}
+
+// Compare the same head with and without three extra SMP collision meshes.
+// Pipe the face NIF to stdin. Pass the ground, head and body helper paths
+// followed by a shader-bearing extra hairline as a positive control.
+int collisionView(ID3D11Device* device,char** paths)
+{
+    using namespace orm;
+    using namespace orm::graphics;
+    _setmode(_fileno(stdin),_O_BINARY);
+    const std::string bytes{std::istreambuf_iterator<char>(std::cin),{}};
+    auto parts=head::read(bytes);
+    if (parts.size()!=1) return 91;
+    auto& face=parts.front();
+    face.primary=face.morphable=true;
+    face.host="Face.tri";
+    std::vector<sculpt::Surface> extras;
+    for (int i=0;i<4;++i) {
+        std::ifstream input(paths[i],std::ios::binary);
+        const std::string raw{std::istreambuf_iterator<char>(input),{}};
+        auto part=head::capture(raw,"",0,{});
+        if (!part) return 92;
+        part->locked=true;
+        extras.push_back(std::move(*part));
+    }
+    const auto render=[&](int mode) {
+        sculpt::Editor editor;
+        if (!editor.add(face)) throw std::runtime_error("Missing face");
+        for (std::size_t i=0;i<extras.size();++i) {
+            if (mode==0 && i!=3) continue;
+            if (mode==2 && extras[i].physicsHelper(true,false)) continue;
+            if (!editor.add(extras[i])) throw std::runtime_error("Missing extra");
+        }
+        editor.frame();
+        SculptView view;
+        auto image=view.create(device,editor,std::vector<Paint>(editor.meshes().size()));
+        if (!image || !editor.pick({512,512})) throw std::runtime_error("Missing preview or face hit");
+        return pixels(image);
+    };
+    const auto clean=render(0),unfiltered=render(1),actual=render(2);
+    if (clean.size()!=1024*1024 || unfiltered.size()!=clean.size() || actual.size()!=clean.size()) return 93;
+    std::size_t before=0,after=0;
+    for (std::size_t i=0;i<clean.size();++i) {
+        before+=unfiltered[i]!=clean[i];
+        after+=actual[i]!=clean[i];
+    }
+    std::cout<<"SMP helper pixel differences before="<<before<<" after="<<after<<"\n";
+    return before>0 && after==0 && !extras.back().shaderlessTemplate ? 0 : 94;
+}
+
 // Optional local QA on an installed head. No external artwork ships in tests.
 int modelView(ID3D11Device* device,const char* nif,const char* destination)
 {
@@ -342,6 +456,8 @@ int main(int argc,char** argv)
     if (argc==3 && std::string_view(argv[1])=="--display") return displayTest(device.Get(),argv[2],64);
     if (argc==3 && std::string_view(argv[1])=="--stress") return displayTest(device.Get(),argv[2],512);
     if (argc>1 && std::string_view(argv[1]).starts_with("--")) try {
+        if (argc==2 && std::string_view(argv[1])=="--mirror-stream") return mirrorView(device.Get());
+        if (argc==6 && std::string_view(argv[1])=="--smp-stream") return collisionView(device.Get(),argv+2);
         if (argc==4 && std::string_view(argv[1])=="--replay") {
             const std::string json{std::istreambuf_iterator<char>{std::cin},{}};
             return replay(device.Get(),argv[2],argv[3],parseAppearance(json));

@@ -200,7 +200,7 @@ void setTints(RE::PlayerCharacter& player, const std::vector<Tint>& tints)
 void rebuildSliders(RE::RaceSexMenu& menu, RE::PlayerCharacter& player)
 {
     using LoadSliders = void* (*)(RE::RaceSexMenu*, std::uintptr_t, std::uint8_t);
-    static REL::Relocation<LoadSliders> rebuild{REL::ID(52409)};
+    static REL::Relocation<LoadSliders> rebuild{REL::RelocationID(51534, 52409)};
     rebuild(&menu, reinterpret_cast<std::uintptr_t>(player.GetBaseObject()), 0);
 }
 

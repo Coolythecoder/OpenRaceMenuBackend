@@ -1,4 +1,5 @@
 #include "Bindings.h"
+#include "orm/RuntimeTarget.h"
 #include "Configuration.h"
 #include "State.h"
 #include "Visuals.h"
@@ -99,21 +100,15 @@ SKSE_PLUGIN_VERSION = [] {
     version.PluginName("OpenRaceMenuBackend");
     version.AuthorName("OpenRaceMenuBackend contributors");
     version.PluginVersion(REL::Version{ORM_VERSION_MAJOR, ORM_VERSION_MINOR, ORM_VERSION_PATCH, 0});
-    version.UsesAddressLibrary();
-    version.UsesUpdatedStructs();
+    orm::runtime::metadata(version);
     return version;
 }();
 
 SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* skse)
 {
-    if (!skse || skse->IsEditor()) {
-        return false;
-    }
+    if (!orm::runtime::accepts(skse)) return false;
     const auto runtime = skse->RuntimeVersion();
-    if (runtime < REL::Version{1, 6, 640, 0} || runtime >= REL::Version{1, 8, 0, 0}) {
-        return false;
-    }
-    SKSE::Init(skse);
+    orm::runtime::initialize(skse, SKSEPlugin_Version);
     orm::plugin::skseVersion = skse->SKSEVersion();
     SKSE::log::info("Skyrim {}", runtime.string());
     const auto messaging = SKSE::GetMessagingInterface();

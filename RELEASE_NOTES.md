@@ -1,6 +1,20 @@
-# OpenRaceMenuBackend 1.0.0
+# OpenRaceMenuBackend 1.1.0
 
 OpenRaceMenuBackend is an independent SKSE plugin for character creation, appearance saves and mods that use RaceMenu APIs. Use it with [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). Original RaceMenu is not required.
+
+## What's new in 1.1
+
+**Install `OpenRaceMenuBackend-1.1-fomod.zip` in Mod Organizer 2 or Vortex.** One installer covers both Skyrim runtime families. Choose the version of `SkyrimSE.exe` your profile launches. The installer supplies three matching DLLs and shared files. The compatibility masters are optional and unchecked by default.
+
+The backend and native bridge report 1.1.0. The OpenRaceMenu companion stays at 1.0.1. Gameplay code, the co-save format, Papyrus contracts and optional master records carry over from 1.0.2.
+
+## Sculpt and preset preview
+
+Both builds include the 1.0.2 fix for invisible SMP physics meshes that could cover the face in Sculpt. Keep the hairstyle and physics mods enabled.
+
+With Mirror enabled, Sculpt pairs points on the original head and reflects each new displacement. This improves symmetry around the nose. The two 1.1 builds passed [120 off-screen brush and Undo checks](RUNTIME_TESTS.md#11-installer) in total. Two vertices on the tested female High Poly Head used the fallback, so exact symmetry at those points remains unverified.
+
+**Only the separate 3D model in the preset browser is disabled on 1.5.97.** The preset list, applying a preset to your character and the Sculpt view are still enabled. The newer runtime keeps the independent 3D model.
 
 ## What's included
 
@@ -8,33 +22,36 @@ OpenRaceMenuBackend is an independent SKSE plugin for character creation, appear
 - Body morphs, skeleton transforms, tattoos, overlays and equipment materials. The compatibility bridge supplies the BodyMorph v5 interface used by OBody NG.
 - An independent SKSE co-save format and an importer for supported original SKEE records. Optional compatibility plugins provide selected RaceMenu quest and form IDs.
 
-This release uses the gameplay code from 0.17.10. It carries forward the fixes for Sculpt persistence, editor camera recall, first-person OBody previews and tattoo restoration on reload. The backend and native bridge report 1.0.0. The OpenRaceMenu companion remains 1.0.1. The co-save format and Papyrus contracts are unchanged.
-
 ## Which file to install
 
-| File | Use |
-| --- | --- |
-| `OpenRaceMenuBackend-1.0.0.zip` | Main installation. Install with a mod manager at Skyrim's Data level. |
-| `OpenRaceMenuBackend-1.0.0-masters.zip` | Optional ESP and SEQ files. Use only if your save or mods require these forms or you use the node-scale quest. |
-| `OpenRaceMenuBackend-1.0.0-source.zip` | Source, tests and pinned build instructions for developers. Keep it outside Data. |
+Use the combined installer in your mod manager. The [standalone ZIPs](README.md#choosing-a-download) are alternatives for manual installation and file checks.
 
-**Upgrading from 0.17.10** — Replace the main backend package. Keep the existing OpenRaceMenu 1.0.1 interface and any active optional masters in their current load order. You can keep your preset files and matching save pairs. Preserve any custom INI settings before replacing the package.
+| Runtime choice | Requirements |
+| --- | --- |
+| Skyrim 1.6.640 through 1.7.x | Matching SKSE and Address Library. |
+| Skyrim 1.5.97 only (experimental) | [SKSE 2.0.20](https://skse.silverlock.org/) and the [Special Edition Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444). |
+
+**Optional masters.** The checkbox adds `RaceMenu.esp`, `RaceMenuPlugin.esp` and both SEQ files. Use it only for a mod or save requiring these forms or for the node-scale quest. OBody NG 5.3.0 alone needs only the backend APIs.
+
+**Upgrading.** Replace the old backend package. Keep the OpenRaceMenu 1.0.1 interface and any active optional masters in their current load order. Leave the checkbox clear if retaining a separate masters package. Preserve your presets, matching save pairs and custom INI settings.
 
 ## First installation
 
 1. Use a separate profile and keep a backup of each `.ess` with its matching `.skse`. Install SKSE and Address Library matching your Skyrim runtime, plus the Microsoft x64 Visual C++ runtime.
 2. Install OpenRaceMenu 1.0.1 for its interface files. Disable original RaceMenu, its DLL, scripts and any repacked RaceMenu archive. Disable older backends and standalone OpenBodyMorph providers.
-3. Install the main ZIP. Let this package win the `SKSE/Plugins/OpenRaceMenu.dll` conflict. Keep the OpenRaceMenu menu files, translations and `openrm.ini` enabled. Install any required optional masters before their dependents.
-4. Keep your usual meshes, morph files and texture packs. Launch through SKSE. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-0-0-0` and `Registered the CharGen Scaleform provider`. The companion log should include `OpenRaceMenuBackend preview interface v1`.
+3. Run the FOMOD through your mod manager. Let the backend win the `SKSE/Plugins/OpenRaceMenu.dll` conflict. In MO2, give the backend higher numeric priority than OpenRaceMenu in the left pane and confirm the winner in the Data tab. This matters on 1.5.97 because the original interface DLL lacks the old SKSE query export. Keep the OpenRaceMenu interface files, translations and `openrm.ini` enabled. Load any required masters before their dependents.
+4. Keep your usual meshes, morph files and texture packs. Launch through SKSE. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-1-0-0` and `Registered the CharGen Scaleform provider`. The companion log should include `OpenRaceMenuBackend preview interface v1` on modern runtimes or `3D preset preview disabled for Skyrim 1.5.97` on the older runtime.
 5. Load a disposable character before using a normal save. Check the editor, existing appearance and equipment. Save in a new slot, restart and check the character again.
 
 ## Compatibility and limits
+
+Both 1.1 builds await [in-game testing](RUNTIME_TESTS.md#11-installer). In the [1.0.2 Eldergleam NG session](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) on Skyrim 1.5.97, the tester confirmed Sculpt worked. The backend recorded 12 mirrored edits on a male Nord. The exact SMP hairstyle from the original report has only been retested off-screen.
 
 The 1.0.0 release passed an in-game launch and existing-save load on Skyrim 1.7.104 with SKSE 2.3.1. All four backend records loaded, both saved tattoo slots matched in first and third person, and OBody connected through BodyMorph v5.
 
 In a second session, Skyrim loaded a larger save and wrote a new save pair. Offline comparison confirmed that all 125,192 body values and 1,199 appearance records were unchanged. The new co-save passed an in-memory reload. These sessions did not record an editor opening or an in-game reload of the new save.
 
-The earlier 0.17 series tests covered presets, editor and Sculpt use, camera recall, OBody NG 5.3.0, High Poly Head, equipment, skeletons, physics and two ObiTTS tattoos. Other AE and GOG runtimes have separate verification requirements. VR and Skyrim 1.5.97 are outside this build's runtime range.
+The earlier 0.17 series tests covered presets, editor and Sculpt use, camera recall, OBody NG 5.3.0, High Poly Head, equipment, skeletons, physics and two ObiTTS tattoos. Those results apply to the tested profile. Skyrim VR is unsupported.
 
 If the stock character editor opens, check that the full OpenRaceMenu 1.0.1 interface is enabled and deployed. You should have `Interface/racesex_menu.swf`, nine SWFs under `Interface/openrm/`, `Interface/openrm/openrm.ini` and ten translation files. The companion can load successfully with only the translations installed.
 

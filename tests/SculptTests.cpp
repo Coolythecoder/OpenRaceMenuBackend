@@ -228,6 +228,174 @@ bool testAsymmetricMirror()
         !single.meshes()[0].masked[11] && single.meshes()[0].masked[13];
 }
 
+Surface nose()
+{
+    // A raised ridge and two nostrils. The grid has the same diagonal in
+    // every quad, so opposite vertices see different incident triangles.
+    auto m=grid();
+    m.points[7].y=0.15F;
+    m.points[12].y=1.05F;
+    m.points[17].y=0.8F;
+    m.points[11].y=m.points[13].y=0.5F;
+    return m;
+}
+
+enum class NoseShape { neutral, uneven, crowded, savedEdit, morph };
+
+bool noseStroke(Tool tool,Index anchor,NoseShape shape)
+{
+    auto surface=nose();
+    SculptHost saved{25,{}};
+    if (shape==NoseShape::uneven) {
+        // A reflected ray alone misses this slightly displaced nostril.
+        surface.points[13]={1.18F,0.6F,0.08F};
+    } else if (shape==NoseShape::crowded) {
+        // The closest opposite vertex already has a better partner.
+        // Recover the remaining pair using the matched surrounding edges.
+        surface.points[13]={1.72F,0.5F,0.F};
+    } else if (shape==NoseShape::savedEdit || shape==NoseShape::morph) {
+        // The same large displacement can come from a saved local Sculpt
+        // offset or a face morph on top of a neutral NIF.
+        if (shape==NoseShape::savedEdit) {
+            surface.basis={{0,2,0},{-2,0,0},{0,0,2},{}};
+            saved.offsets.emplace(13,Vec3{0.25F,-0.225F,0.075F});
+        } else surface.mirrorReference=surface.points;
+        surface.points[13]={1.45F,1.0F,0.15F};
+    }
+    Editor e;
+    if (!e.add(surface,&saved)) return false;
+    e.frame();
+    if (!e.begin(Gesture::rotate,{512,512}) || !e.drag(Gesture::rotate,{546,499})) return false;
+    e.end(Gesture::rotate);
+    const auto p=point(e,surface.points[anchor]);
+    const auto id=static_cast<Index>(tool);
+    const float radius=shape==NoseShape::neutral ? 1.55F : 0.12F;
+    if (!e.setBrush(id,{radius,0.05F,0.8F,true})) return false;
+    auto end=p;
+    if (tool==Tool::move) end={p.x+4,p.y-3};
+    const auto action=stroke(e,tool,p,end);
+    if (!action || !action->mirror || action->vertices<2) return false;
+    const auto& mesh=e.meshes().front();
+    const auto changed=mesh.surface.points;
+    if (changed[11]==surface.points[11] || changed[13]==surface.points[13]) return false;
+    if (shape==NoseShape::neutral && changed[12]==surface.points[12]) return false;
+    // A stroke adds equal depth and height on both sides, with opposite
+    // lateral motion. A vertex shared by both footprints cannot drift in X.
+    for (Index row=0;row<25;row+=5) for (Index column=0;column<=2;++column) {
+        const auto a=row+column,b=row+4-column;
+        if (!near(changed[a].x-surface.points[a].x,-(changed[b].x-surface.points[b].x)) ||
+            !near(changed[a].y-surface.points[a].y,changed[b].y-surface.points[b].y) ||
+            !near(changed[a].z-surface.points[a].z,changed[b].z-surface.points[b].z)) return false;
+    }
+    const auto sculpted=mesh.offsets();
+    if (e.undo()!=-1 || mesh.surface.points!=surface.points || mesh.offsets()!=saved ||
+        e.redo()!=0 || mesh.surface.points!=changed || mesh.offsets()!=sculpted) return false;
+    AppearanceData look;
+    e.write(look);
+    if (look.sculpt.at(surface.host)!=sculpted || parseAppearance(serializeAppearance(look))!=look) return false;
+    // Loading the published NIF offsets against the displayed mesh must
+    // recover each original rest point, even for a rotated and scaled basis.
+    surface.points=changed;
+    Editor reopened;
+    if (!reopened.add(surface,&sculpted)) return false;
+    const auto& rest=reopened.meshes().front().rest;
+    for (Index i=0;i<rest.size();++i)
+        if (!near(rest[i].x,mesh.rest[i].x) || !near(rest[i].y,mesh.rest[i].y) ||
+            !near(rest[i].z,mesh.rest[i].z)) return false;
+    return true;
+}
+
+bool testMirrorMask()
+{
+    auto surface=nose();
+    surface.points[13].x+=0.06F;
+    Editor e;
+    if (!e.add(surface)) return false;
+    e.frame();
+    const auto left=point(e,surface.points[11]),right=point(e,surface.points[13]);
+    const auto& mesh=e.meshes().front();
+    const auto mask=static_cast<Index>(Tool::mask);
+    const auto unmask=static_cast<Index>(Tool::unmask);
+    if (!e.setBrush(mask,{0.04F,0,0,true}) || !e.setBrush(unmask,{0.04F,0,0,true}) ||
+        !stroke(e,Tool::mask,left,left) || !mesh.masked[11] || !mesh.masked[13] ||
+        !stroke(e,Tool::unmask,right,right) || mesh.masked[11] || mesh.masked[13]) return false;
+    // A manually protected vertex stays protected even if the stroke on
+    // the other side would normally change it.
+    if (!e.setBrush(mask,{0.4F,0,0,false}) || !stroke(e,Tool::mask,left,left) ||
+        !mesh.masked[11] || mesh.masked[13] ||
+        !e.setBrush(static_cast<Index>(Tool::inflate),{0.4F,0.1F,1,true}) ||
+        !stroke(e,Tool::inflate,right,right)) return false;
+    return mesh.surface.points[11]==surface.points[11] && mesh.surface.points[13]!=surface.points[13];
+}
+
+bool testTiltedNose()
+{
+    // A small yaw displaces the tip by more than half a dense nose edge.
+    // Use separate screen and anatomical coordinates to check the actual
+    // mirrored displacement independently of the editor's plane math.
+    Surface s;
+    s.name="Tilted"; s.host="Tilted.tri"; s.primary=s.morphable=true;
+    constexpr float angle=0.011F;
+    const auto c=std::cos(angle),sn=std::sin(angle);
+    constexpr float side[]={0,0.16F,0.32F,0.7F,1.3F,2.F,2.7F,3.4F,4.2F};
+    for (int row=-4;row<=4;++row) for (int col=-8;col<=8;++col) {
+        const auto x=col<0 ? -side[-col] : side[col];
+        const auto z=row*0.3F;
+        const auto y=10.F-0.4F*x*x-0.07F*z*z;
+        s.points.push_back({c*x-sn*y+0.02F,sn*x+c*y,z});
+        if (row==4 || col==8) continue;
+        auto v=[&](int step){return static_cast<std::uint16_t>(s.points.size()-1+step);};
+        s.triangles.push_back({v(0),v(1),v(17)});
+        s.triangles.push_back({v(1),v(18),v(17)});
+    }
+    Editor e;
+    if (!e.add(s)) return false;
+    e.frame();
+    const auto& mesh=e.meshes().front();
+    constexpr Index tip=76;
+    if (mesh.mirror[tip]!=tip || mesh.mirror[tip-1]!=tip+1) return false;
+    const auto from=point(e,s.points[tip-1]);
+    for (auto tool : {Tool::move,Tool::smooth,Tool::inflate,Tool::deflate}) {
+        Point to=from;
+        if (tool==Tool::move) to={from.x+10,from.y+3};
+        if (!e.setBrush(static_cast<Index>(tool),{0.6F,0.1F,0.4F,true}) || !stroke(e,tool,from,to)) return false;
+        const auto local=[&](Index i) {
+            const auto a=s.points[i],b=mesh.surface.points[i];
+            return Vec3{c*(b.x-a.x)+sn*(b.y-a.y),c*(b.y-a.y)-sn*(b.x-a.x),b.z-a.z};
+        };
+        const auto l=local(tip-1),r=local(tip+1);
+        if (s.points[tip-1]==mesh.surface.points[tip-1] || !near(l.x,-r.x) ||
+            !near(l.y,r.y) || !near(l.z,r.z) || !near(local(tip).x,0)) return false;
+        if (e.undo()!=-1 || mesh.surface.points!=s.points) return false;
+    }
+    return true;
+}
+
+bool testMidlineMove()
+{
+    auto surface=nose();
+    // One nostril is split at a UV seam. Each side must move just once,
+    // even when the mouse starts exactly on the mirror plane.
+    surface.points.push_back(surface.points[11]);
+    for (auto& i:surface.triangles[18]) if (i==11) i=25;
+    Editor e;
+    if (!e.add(surface)) return false;
+    e.frame();
+    const auto p=point(e,surface.points[12]);
+    const auto& points=e.meshes().front().surface.points;
+    for (bool mirror : {true,false}) {
+        if (!e.setBrush(static_cast<Index>(Tool::move),{1.5F,0.01F,0,mirror}) ||
+            !stroke(e,Tool::move,p,{p.x+10,p.y-20}) || points[11]!=points[25]) return false;
+        for (Index i : {11U,12U,13U}) {
+            if (!near(points[i].z,0.2F) || (!mirror && !near(points[i].x,surface.points[i].x-0.1F)))
+                return false;
+        }
+        if (mirror && (!near(points[11].x,-points[13].x) || !near(points[12].x,0))) return false;
+        if (e.undo()!=-1 || points!=surface.points) return false;
+    }
+    return true;
+}
+
 bool testOrbit()
 {
     Settings cfg;
@@ -280,6 +448,21 @@ bool testOrbit()
 int main()
 try {
     if (!testAsymmetricMirror()) return 52;
+    for (const auto tool : {Tool::inflate,Tool::deflate,Tool::move,Tool::smooth}) {
+        for (const auto shape : {NoseShape::neutral,NoseShape::uneven,NoseShape::crowded,NoseShape::savedEdit,NoseShape::morph}) {
+            for (Index anchor : {11U,12U,13U}) {
+                if (anchor==12 && shape!=NoseShape::neutral) continue;
+                if (!noseStroke(tool,anchor,shape)) {
+                    std::cerr << "Mirror failed for tool " << static_cast<Index>(tool) << ", shape "
+                              << static_cast<int>(shape) << ", vertex " << anchor << '\n';
+                    return 57;
+                }
+            }
+        }
+    }
+    if (!testMirrorMask()) return 59;
+    if (!testMidlineMove()) return 60;
+    if (!testTiltedNose()) return 63;
     if (!exactOffsets()) return 54;
     if (!exactOffsets(0)) return 56;
     if (!publication()) return 55;
@@ -316,6 +499,13 @@ try {
     invalid = grid();
     invalid.points[0].z = std::numeric_limits<float>::quiet_NaN();
     if (e.add(invalid)) return 2;
+    invalid = grid();
+    invalid.mirrorReference=invalid.points;
+    invalid.mirrorReference.pop_back();
+    if (e.add(invalid)) return 61;
+    invalid.mirrorReference=invalid.points;
+    invalid.mirrorReference[0].x=std::numeric_limits<float>::quiet_NaN();
+    if (e.add(invalid)) return 62;
     auto original = grid();
     if (!e.add(original)) return 3;
     e.frame();

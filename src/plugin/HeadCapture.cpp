@@ -194,6 +194,7 @@ bool HeadCapture::capture(RE::Actor& target)
         if (!owner.actor || owner.preset!=before || owner.generation!=world) return false;
     }
     SKSE::log::info("Head capture: {} live parts",parts.size());
+    auto expected=parts.size();
     std::ranges::stable_sort(parts,[](const HeadMesh& a,const HeadMesh& b) {
         return (a.part->type == PartType::kFace) > (b.part->type == PartType::kFace);
     });
@@ -209,6 +210,20 @@ bool HeadCapture::capture(RE::Actor& target)
             SKSE::log::warn("Skipped head part {:08X}: {}",part.part->GetFormID(),ex.what());
             continue;
         }
+        // SMP hair registers invisible collision geometry as extra Misc
+        // head parts. Keep it in the full owner identity for stale checks,
+        // but never submit it to the opaque fallback or the FaceGen writer.
+        bool liveShader;
+        {
+            RenderLock guard(*renderer);
+            liveShader=part.shape->GetGeometryRuntimeData().shaderProperty.get()!=nullptr;
+        }
+        if (model.physicsHelper(part.part->IsExtraPart(),liveShader)) {
+            SKSE::log::info("Head capture: omitted shaderless physics helper {:08X} {} ({} vertices)",
+                model.part,model.name,model.points.size());
+            --expected;
+            continue;
+        }
         const auto* initial = face::findSculpt(look,part.host);
         const auto primary = model.primary;
         if (initial && ((initial->vertices && initial->vertices != model.points.size()) ||
@@ -219,7 +234,7 @@ bool HeadCapture::capture(RE::Actor& target)
         RenderLock guard(*renderer);
         material(*this,part,primary);
     }
-    complete=editor.meshes().size()==parts.size() && !parts.empty() && editor.meshes().front().surface.primary;
+    complete=editor.meshes().size()==expected && expected!=0 && editor.meshes().front().surface.primary;
     editor.frame();
     return !editor.meshes().empty() && current(target);
 }

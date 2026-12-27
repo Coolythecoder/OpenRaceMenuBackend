@@ -29,6 +29,9 @@ game meshes, textures, presets, SKSE or Address Library files are distributed.
   The build generates local copies of selected preview sources and routes
   their queued scene work through the game-thread scheduler. The pinned
   checkout remains unchanged. The plugin tests use its preset parser.
+  The 1.5.97 build maps stream, message and texture functions to SE IDs
+  and excludes the independent preset actor. See `src/companion/LegacyFrontend.cmake`.
+  Both builds use `include/orm/RuntimeTarget.h` for loader checks.
   It retains OpenRaceMenu's preview renderer derived from the GPLv3 SKEE
   renderer and uses [nifly](https://github.com/ousnius/nifly/tree/cca0a770094bb962fb28ea1fec5ea903e68fda8e)
   with half and Miniball. The backend uses OpenRaceMenu's external texture

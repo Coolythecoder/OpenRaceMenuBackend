@@ -2,6 +2,57 @@
 
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
+## 1.1 installer
+
+**Offline installation checks passed.** The FOMOD XML passed the version 5 schema bundled with Vortex. In temporary Data folders, each runtime matched all 43 standalone files. With the compatibility option selected, each matched all 49 files. The installation checker rejected mixed DLLs in all four cases. These checks simulate the file choices without running either manager's installation wizard.
+
+Both 1.1.0 Release builds passed the off-screen Sculpt retest on 27 December 2026. Across the five [head meshes](#off-screen-results), all 120 strokes changed the preview and Undo restored every vertex and pixel. The female High Poly Head still used the fallback for 16 vertex changes per build. The KS Hairdos SMP comparison went from 517,387 differing pixels to zero on each build. Both renderers also passed 512 create, draw and release cycles each.
+
+**In-game checks pending for 1.1.0.** Repeat these steps in MO2 and Vortex for Skyrim 1.5.97 and a supported newer runtime. Use fresh test profiles to avoid carrying over files from another choice.
+
+1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.1-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
+2. Leave the compatibility masters unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
+3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Compare each install with the corresponding standalone build and optional masters package.
+4. Start via SKSE, confirm `OpenRaceMenuBackend v1-1-0-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
+
+## 1.0.2 SMP hair and Mod Organizer
+
+**Eldergleam NG passed the 1.0.2 Sculpt retest on 27 December 2026.** The tester confirmed it worked on Skyrim 1.5.97 with SKSE 2.0.20. SKSE loaded all three DLLs. Sculpt opened with seven morphable parts including `MaleHeadNord` and `HairMaleNord01`. The backend recorded 12 mirrored geometry actions and no rejected updates. This character used different hair from the original report.
+
+With 1.0.1 the original KS Hairdos SMP setup logged 10 parts including a 4-vertex VirtualGround, 341-vertex VirtualHead and 10,136-vertex VirtualHairCollision_2. They had no NIF shader. The off-screen reproduction differed from a clean head and hairline by 517,387 pixels. With the filter, the difference was zero. The test uses a software renderer and local NIF geometry. The exact SMP setup still needs an in-game retest.
+
+To repeat the geometry check, pipe the female high-poly head NIF to `SculptViewTests.exe --smp-stream` and pass the ground, virtual head, body collision and AnnaHL NIF paths as four arguments. The unfiltered comparison must change pixels. The filtered scene must match the head with the normal hairline retained.
+
+To retest the original KS hairstyle, verify all three plugins load in `skse64.log`. In MO2 the winning provider of all three DLLs should be the matching backend package. Open Sculpt. Check that the face and eyes are visible without the pale plane, rotate the model and try a mirrored stroke and Undo. Look for three `omitted shaderless physics helper` entries and seven retained parts with that exact setup. Verify hair physics after leaving the editor.
+
+## 1.0.1 mirrored Sculpt and Skyrim 1.5.97
+
+**Full in-game symmetry checks pending on both builds.** Offline nose tests exercise Inflate, Deflate, Move and Smooth from both sides and at the center on asymmetric triangulation. They compare reflected changes in position, including existing edits, masks, seams, undo and save offsets. The installed Address Libraries resolved 31 of 31 selected IDs on 1.5.97 and 39 of 39 on each of 1.6.640, 1.6.659, 1.6.1170, 1.6.1179 and 1.7.104. Lookup checks cannot establish game behavior or native calling conventions.
+
+### Off-screen results
+
+On 27 December 2026, both Release builds passed 60 strokes each in a 1024 × 1024 Direct3D 11 WARP viewport. Each input received Inflate, Deflate, Smooth and Move at three positions across the tip of the nose. Each stroke changed the rendered image with the brush outline hidden. Undo restored every original vertex and pixel. The largest component difference between reflected paired movements was below 0.000001 head units.
+
+| Head input | Strokes per build | Paired vertex changes | Center changes | Fallback changes |
+| --- | ---: | ---: | ---: | ---: |
+| Installed loose female head | 12 | 456 | 84 | 0 |
+| Stock female | 12 | 456 | 84 | 0 |
+| Stock male | 12 | 440 | 80 | 0 |
+| High Poly Head female | 12 | 2,076 | 164 | 16 |
+| High Poly Head male | 12 | 2,160 | 152 | 0 |
+
+Counts are per build and include repeated changes to the same welded points. Two vertices beside the female high-poly nostrils accounted for all 16 fallback changes. Their nearest candidates already belonged to other pairs. These points still use the reflected brush ray. The paired error bound excludes them.
+
+To repeat, pipe one uncompressed human head NIF as binary stdin to `SculptViewTests.exe --mirror-stream` in either build folder. The test reads only the mesh and uses the same CPU brush logic and renderer as the viewport. It cannot validate SKSE startup, native game calls, the in-game camera or save restoration.
+
+### Live test checklist
+
+1. Install one [runtime package](RELEASE_NOTES.md#which-file-to-install) on a separate profile. Check the version of SkyrimSE.exe. On 1.5.97 use SKSE 2.0.20 and the Special Edition Address Library. Check that SKSE loads all three DLLs, that the backend registers CharGen and that a new game reaches the editor.
+2. Select a preset without overwriting it. Check that the preset applies to the player. On 1.5.97 expect the separate preset image to be unavailable and the log to say `3D preset preview disabled for Skyrim 1.5.97`. On newer builds check that the model renders. Confirm that Sculpt opens with the head visible on both packages.
+3. Face the camera straight ahead and enable Mirror. Use a small Inflate stroke beside the right nostril. Inspect both sides from the front and below. Undo, repeat from the left, then try Deflate, Smooth and Move across the bridge. The new changes should match across the face. A horizontal stroke should leave center points in place horizontally. Repeat on a high-poly head if installed.
+4. Turn Mirror off and edit one cheek. Re-enable Mirror and verify a new mirrored stroke preserves the previous difference. Mask one side with Mirror off and verify a mirrored edit respects the mask. Check Undo and Redo. Save in a new slot, exit, restart, reload and compare the head before reopening Sculpt.
+5. Check the camera, OBody and any hard-master dependents installed for that runtime. Record the runtime, SKSE version, mesh, brush, result and any load or exit errors. Do not reuse a newer game's save as the initial 1.5.97 test.
+
 ## 1.0.0 release check
 
 **Launch and existing-save load passed on 27 December 2026.** The tester confirmed the game worked. All 18 runtime files and four optional master files matched the release archives. SKSE 2.3.1 on Skyrim 1.7.104 loaded OpenRaceMenuBackend 1.0.0, the native bridge 1.0.0 and the OpenRaceMenu companion 1.0.1. CharGen registered, the preview interface connected and OBody reported BodyMorph v5. Both compatibility quests ran.

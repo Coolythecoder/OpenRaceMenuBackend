@@ -133,8 +133,8 @@ RE::NiPointer<RE::BSShaderProperty> loadPrivateShader(std::string& bytes,std::si
 {
     if (!isGameThread() || bytes.empty() || bytes.size()>16384 || !maxBlocks || maxBlocks>258) return {};
     using Stream=RE::NiStream;
-    static REL::Relocation<Stream* (*)(Stream*)> create{REL::ID(70324)};
-    static REL::Relocation<void (*)(Stream*)> destroy{REL::ID(70325)};
+    static REL::Relocation<Stream* (*)(Stream*)> create{REL::RelocationID(68971, 70324)};
+    static REL::Relocation<void (*)(Stream*)> destroy{REL::RelocationID(68972, 70325)};
     alignas(Stream) std::array<std::byte,sizeof(Stream)> storage{};
     const auto release=[](Stream* stream){destroy(stream);};
     const std::unique_ptr<Stream,decltype(release)> stream(create(reinterpret_cast<Stream*>(storage.data())),release);
@@ -433,7 +433,7 @@ bool setTexturePaths(Lighting& shader, Material& material, const Properties& pro
         material.ClearTextures();
         material.SetTextureSet(copy);
         using Invalidate = void (*)(Lighting*, std::uint32_t);
-        static REL::Relocation<Invalidate> clear{REL::ID(106510)};
+        static REL::Relocation<Invalidate> clear{REL::RelocationID(99865, 106510)};
         clear(&shader,0);
     }
     return changed;
@@ -541,7 +541,7 @@ void setup(Shape& shape)
         return;
     }
     using Init = std::uint32_t (*)(Lighting*, Shape*);
-    static REL::Relocation<Init> initialize{REL::ID(106507)};
+    static REL::Relocation<Init> initialize{REL::RelocationID(99862, 106507)};
     initialize(shader,&shape);
 }
 

@@ -15,7 +15,9 @@ SCRIPTS = ("RaceMenuBase", "RaceMenuLoad", "RaceMenu", "RaceMenuPlugin", "NiOver
 MASTERS = ("RaceMenu.esp", "RaceMenuPlugin.esp")
 DISPLAY = "Textures/Interface/OpenRaceMenuBackend/ORMBackendSculpt.dds"
 BLANK = "Textures/Interface/OpenRaceMenuBackend/ORMEmptyOverlay.dds"
-RUNTIME = tuple(f"SKSE/Plugins/{s}.dll" for s in DLLS) + tuple(f"Scripts/{s}.pex" for s in SCRIPTS) + (DISPLAY, BLANK)
+PLUGIN_FILES = tuple(f"SKSE/Plugins/{s}.dll" for s in DLLS)
+COMMON_FILES = tuple(f"Scripts/{s}.pex" for s in SCRIPTS) + (DISPLAY, BLANK)
+RUNTIME = PLUGIN_FILES + COMMON_FILES
 
 
 # Fixed paths only. Never use an untrusted archive member to construct a Data path.
@@ -193,7 +195,7 @@ def editor_result(report, directory, package=None):
             incomplete = False
             refreshes = 0
             postponed = submitted = retried = False
-            version = re.fullmatch(r"OpenRaceMenuBackend v(\d+)-(\d+)-(\d+)-\d+", msg)
+            version = re.fullmatch(r"OpenRaceMenuBackend v(\d+)-(\d+)-(\d+)-\d+(?: \(Skyrim 1\.5\.97\))?", msg)
             opened = closed = delivered = False
             entries = releases = failed = 0
             counts = [0] * 6
@@ -326,10 +328,12 @@ def editor_result(report, directory, package=None):
     if version:
         logged = ".".join(version.groups())
         report.notes.append(f"The latest backend log starts with version {logged}.")
-        target = re.fullmatch(r"OpenRaceMenuBackend-(\d+\.\d+\.\d+)\.zip",
+        target = re.fullmatch(r"OpenRaceMenuBackend-(\d+\.\d+(?:\.\d+)?)(?:-se-1\.5\.97|-fomod)?\.zip",
                               Path(package.filename or "").name, re.I) if package else None
-        if target and target[1] != logged:
-            report.notes.append(f"This log cannot verify runtime behavior of the supplied {target[1]} package.")
+        if target:
+            expected = target[1] if target[1].count(".") == 2 else target[1] + ".0"
+            if expected != logged:
+                report.notes.append(f"This log cannot verify runtime behavior of the supplied {expected} package.")
     if load:
         labels = ("body value", "appearance record", "pending attachment")
         values = [f"{count} {label}{'' if count == '1' else 's'}" for count, label in zip(load.groups(), labels)]
@@ -599,7 +603,7 @@ class Report:
     notes: list = field(default_factory=list)
     matched: int = 0
 
-    def compare(self, root, paths, package):
+    def compare(self, root, paths, package, prefix=""):
         for rel in paths:
             path = root / rel
             if not path.is_file() or not path.stat().st_size:
@@ -608,9 +612,9 @@ class Report:
             if package is None:
                 continue
             try:
-                entry = package.getinfo(rel)
+                entry = package.getinfo(prefix + rel)
             except KeyError:
-                self.errors.append(f"Reference ZIP lacks {rel}")
+                self.errors.append(f"Reference ZIP lacks {prefix}{rel}")
                 continue
             if path.stat().st_size == entry.file_size:
                 with package.open(entry) as original, path.open("rb") as installed:
@@ -618,6 +622,22 @@ class Report:
                         self.matched += 1
                         continue
             self.errors.append(f"Installed file differs from {Path(package.filename).name} for {rel}")
+
+    def compare_fomod(self, root, package):
+        self.compare(root, COMMON_FILES, package, "Common/")
+        # Compare whole sets. Checking each DLL against either variant would accept a mixed install.
+        matches = []
+        for folder, version in (("Legacy/", "1.5.97"), ("Modern/", "1.6.640 through 1.7.x")):
+            candidate = Report()
+            candidate.compare(root, PLUGIN_FILES, package, folder)
+            if not candidate.errors:
+                matches.append(version)
+        if len(matches) != 1:
+            self.errors.append("Expected exactly one matching FOMOD runtime. Check all three backend DLLs "
+                               "for missing files, overrides or a mix of Skyrim versions.")
+            return
+        self.matched += len(PLUGIN_FILES)
+        self.notes.append(f"All three DLLs match the FOMOD selection for Skyrim {matches[0]}.")
 
 
 def check_obody_script(report, path):
@@ -708,7 +728,14 @@ def check(root, profile=None, package=None, addon=None, *, check_refs=False, fro
     legacy = package and re.fullmatch(r"OpenRaceMenuBackend-0\.(?:[0-9]|1[0-2])\.\d+\.zip",
                                       Path(package.filename or "").name, re.I)
     names = RUNTIME[:-1] if legacy and BLANK not in package.namelist() else RUNTIME
-    report.compare(root, names, package)
+    master_prefix = ""
+    if package and "fomod/ModuleConfig.xml" in package.namelist():
+        report.compare_fomod(root, package)
+        if addon is None:
+            addon = package
+            master_prefix = "Masters/"
+    else:
+        report.compare(root, names, package)
     menu_files(report, root, frontend is not None)
     if frontend is not None:
         check_frontend(report, root, frontend)
@@ -746,7 +773,7 @@ def check(root, profile=None, package=None, addon=None, *, check_refs=False, fro
         if name.casefold() not in positions:
             continue
         seq = f"SEQ/{Path(name).stem}.seq"
-        report.compare(root, (name, seq), addon)
+        report.compare(root, (name, seq), addon, master_prefix)
         used.append(name)
     report.notes.extend(archive_owners(root, archives))
     if used:
@@ -809,7 +836,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True, help="Visible Skyrim Data directory")
     parser.add_argument("--plugins", type=Path, help="Active Skyrim SE plugins.txt")
-    parser.add_argument("--package", type=Path, help="Main ZIP for byte checks")
+    parser.add_argument("--package", type=Path, help="Standalone ZIP or combined FOMOD with optional masters")
     parser.add_argument("--masters", type=Path, help="Optional masters ZIP for active ESP and SEQ checks")
     parser.add_argument("--frontend", type=Path, help="Check loose interface files against the OpenRaceMenu 1.0.1 ZIP")
     parser.add_argument("--logs", type=Path, help="SKSE log folder for editor delivery, Sculpt entry and the OBody exchange")

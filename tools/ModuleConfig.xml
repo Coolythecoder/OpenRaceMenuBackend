@@ -1,0 +1,41 @@
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
+  <moduleName>OpenRaceMenuBackend</moduleName>
+  <requiredInstallFiles>
+    <folder source="Common" destination="" />
+  </requiredInstallFiles>
+  <installSteps order="Explicit">
+    <installStep name="Choose your Skyrim version">
+      <optionalFileGroups order="Explicit">
+        <group name="SkyrimSE.exe version" type="SelectExactlyOne">
+          <plugins order="Explicit">
+            <plugin name="Skyrim 1.6.640 through 1.7.x">
+              <description>Use the matching SKSE and Address Library. Install OpenRaceMenu 1.0.1 for the interface and let this backend win the DLL conflict. Includes the separate 3D model in the preset browser.</description>
+              <files>
+                <folder source="Modern" destination="" />
+              </files>
+              <typeDescriptor><type name="Optional" /></typeDescriptor>
+            </plugin>
+            <plugin name="Skyrim 1.5.97 only">
+              <description>Use SKSE 2.0.20 and the Special Edition Address Library. Install OpenRaceMenu 1.0.1 for the interface and let this backend win the DLL conflict. Sculpt and applying presets work without the separate 3D preset model.</description>
+              <files>
+                <folder source="Legacy" destination="" />
+              </files>
+              <typeDescriptor><type name="Optional" /></typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+        <group name="Optional compatibility files" type="SelectAny">
+          <plugins order="Explicit">
+            <plugin name="RaceMenu.esp and RaceMenuPlugin.esp">
+              <description>Leave unchecked for OBody NG alone or if you already have the backend masters installed separately. Select for mods or saves that need these masters or for the node-scale quest. Keep the same plugins enabled in their original order on existing saves. Disable original RaceMenu and its archives.</description>
+              <files>
+                <folder source="Masters" destination="" />
+              </files>
+              <typeDescriptor><type name="Optional" /></typeDescriptor>
+            </plugin>
+          </plugins>
+        </group>
+      </optionalFileGroups>
+    </installStep>
+  </installSteps>
+</config>

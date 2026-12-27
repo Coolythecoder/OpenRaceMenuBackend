@@ -22,7 +22,7 @@ TexturePtr gameTexture(graphics::Texture&& image)
     // Rectangular images have conflicting width/height layout declarations
     // in CommonLib. Cubes also need engine-managed dimension metadata.
     if (image.slices==1 && image.width==image.height) {
-        static REL::Relocation<RE::NiSourceTexture* (*)(const RE::BSFixedString&)> create{REL::ID(70717)};
+        static REL::Relocation<RE::NiSourceTexture* (*)(const RE::BSFixedString&)> create{REL::RelocationID(69335, 70717)};
         static std::atomic<std::uint64_t> serial{};
         const RE::BSFixedString key(std::format("ORM_RT_{:016X}",++serial));
         TexturePtr tex{create(key)};

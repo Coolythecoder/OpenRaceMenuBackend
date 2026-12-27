@@ -9,6 +9,18 @@ The audit began with 0.8.0. Comparison with its archived source found no missing
 
 On 21 December 2026 a Skyrim 1.7.104 and SKSE 2.3.1 session with matching Build 8 files recorded a native BodyMorph v5 connection for OBody, player mesh updates, preset load, node-scale slider registration, a seven-part Sculpt session and a subsequent co-save. The optional masters were active and a separately repacked copy of the RaceMenu assets was present. The original mod had been uninstalled. That run cannot establish independence from the original assets. See [runtime evidence](RUNTIME_TESTS.md#archive-provenance).
 
+## 1.1 installer
+
+`tools/release.py --se` produces one FOMOD alongside the standalone build outputs. The installer shares scripts, configuration, textures and documentation across runtime choices. Only the three DLLs vary. One optional selection adds both compatibility masters and their SEQ files. The [1.1 test plan](RUNTIME_TESTS.md#11-installer) covers each runtime with and without the masters.
+
+## 1.0.2 Sculpt preview
+
+Sculpt skips non-morphable extra parts with no NIF or live shader. The [Eldergleam retest](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) confirmed that all three plugins loaded and mirrored strokes worked on a male Nord. The original SMP hair combination has off-screen coverage only.
+
+## 1.0.1 test builds
+
+Sculpt pairs reciprocal vertices on the head template before a stroke. Regression tests cover uneven nose triangulation, center vertices, existing edits, seams and masks. The SE-only build uses the [SKSE 2.0.20 loader](https://github.com/ianpatt/skse64/tree/v2.0.20/skse64), SE object layouts and a separate preset browser path. The isolated 3D preset model remains disabled on SE pending verified resource lifetime and process exit handling. See the [in-game checklist](RUNTIME_TESTS.md#101-mirrored-sculpt-and-skyrim-1597).
+
 ## 1.0.0 release review
 
 The release preserves the 0.17.10 gameplay code and co-save format. A second contract review covered 193 native entries, 47 Scaleform callbacks and 190 reference Papyrus functions. The backend adds four Papyrus helpers. The inventory tool now resolves the concrete definitions of `ItemData.Revert` and `Overlay.GetDefaultTexture` correctly. The configuration review covers 143 reference options and one editor option.

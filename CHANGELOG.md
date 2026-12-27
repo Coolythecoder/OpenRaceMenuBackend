@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0
+
+- Combined both Skyrim builds into one FOMOD for Mod Organizer 2 and Vortex. Choose the version of `SkyrimSE.exe` to install the matching three DLLs. The optional masters checkbox adds both compatibility ESPs and their SEQ files. It starts unchecked.
+- The installation checker accepts the combined ZIP, reports the installed runtime and detects mixed DLLs. It also checks any active compatibility masters against the same ZIP.
+- Updated the backend and native bridge version to 1.1.0. Gameplay code and save data formats carry over from 1.0.2. The OpenRaceMenu 1.0.1 interface is still a separate requirement.
+
+## 1.0.2
+
+- Fixed a gray sheet and blank face in Sculpt with SMP hairstyles on both runtime builds. Shaderless physics helpers are excluded from rendering, picking and head export. The original parts remain on the character and still participate in live head identity checks.
+- Preserved real hairlines and morphable parts. Added tests for mixed NIF materials and an off-screen comparison using a head, a visible hairline and three collision meshes.
+- Clarified MO2 priority for the companion DLL. No changes to scripts, saves, optional masters or OpenRaceMenu interface files.
+
+## 1.0.1
+
+- Fixed uneven mirrored Sculpt strokes around the nose. Paired vertices now share brush strength and receive reflected displacements, even when triangle layouts differ. A mirrored stroke cannot drag a center vertex sideways. Existing edits, masks and undo history remain independent.
+- Added a separate experimental Skyrim 1.5.97 package with SE layouts, game function IDs, log files and SKSE 2.0.20 queries for all three DLLs. The separate 3D preset-browser model is disabled on 1.5.97 pending verification of its native calls. The normal character editor and Sculpt renderer stay enabled.
+- Added tests for mirrored strokes, the SKSE loader, versioned Address Libraries and package metadata. Both packages share the same scripts, optional masters and save format.
+
 ## 1.0.0
 
 - Versioned the independent backend and native bridge as 1.0.0. The bundled OpenRaceMenu companion stays at 1.0.1. Gameplay code, save format, scripts and optional master records carry over from 0.17.10.

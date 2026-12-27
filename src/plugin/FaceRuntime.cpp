@@ -242,7 +242,7 @@ bool update(RE::FormID id,const HeadMesh& mesh,Applied& old,std::span<const Vec3
     const bool redraw=(requested || repair) && (!report || before.available);
     if (redraw) {
         using Rebuild = std::uint32_t (*)(RE::NiAVObject*);
-        static REL::Relocation<Rebuild> rebuild{REL::ID(27044)};
+        static REL::Relocation<Rebuild> rebuild{REL::RelocationID(26458, 27044)};
         rebuild(mesh.shape.get());
     }
     if (report) {

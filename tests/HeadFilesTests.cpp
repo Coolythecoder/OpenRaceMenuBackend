@@ -953,6 +953,28 @@ try {
     if (!fallbackTests(editor)) return 18;
     auto pair = head::encode(editor,{},[&](auto) {return nif;});
     if (head::read(pair).size() != 2) return 4;
+    {
+        // Extra head parts include both visible hairlines and shaderless
+        // collision shapes. Classify the selected shape, never the whole file.
+        nifly::NifFile file;
+        std::istringstream input(pair,std::ios::binary);
+        if (file.Load(input)) return 81;
+        auto* brow=file.FindBlockByName<nifly::NiShape>("Brow");
+        if (!brow || !brow->ShaderPropertyRef()) return 82;
+        brow->ShaderPropertyRef()->index=0xffffffffU;
+        std::ostringstream output(std::ios::binary);
+        if (file.Save(output,nifly::NifSaveOptions{false,false})) return 83;
+        auto helper=head::capture(output.str(),"Brow",3,{});
+        const auto hairline=head::capture(output.str(),"Face",3,{});
+        if (!helper || !hairline || !helper->physicsHelper(true,false) ||
+            helper->physicsHelper(false,false) || helper->physicsHelper(true,true) ||
+            hairline->physicsHelper(true,false)) return 84;
+        helper->primary=true;
+        if (helper->physicsHelper(true,false)) return 85;
+        helper->primary=false;
+        helper->morphable=true;
+        if (helper->physicsHelper(true,false)) return 86;
+    }
     if (!declaredScene(pair)) throw std::runtime_error("Scene roots or detached shapes");
     if (!templateNames(sample)) throw std::runtime_error("Head template name, topology or material");
     if (!reorderedRig(sample)) throw std::runtime_error("Reordered rig or topology");
@@ -1007,8 +1029,8 @@ try {
     auto neutral = sample.points;
     neutral.front().x -= 0.25F;
     const auto live = head::capture(pair,"face",3,neutral);
-    if (!live || live->name != "face" || live->points != neutral || live->triangles != sample.triangles ||
-        live->uv.size() != sample.uv.size()) return 12;
+    if (!live || live->name != "face" || live->points != neutral || live->mirrorReference != sample.points ||
+        live->triangles != sample.triangles || live->uv.size() != sample.uv.size()) return 12;
     if (head::capture(pair,"Unknown",3,neutral) || head::capture(pair,"Face",4,neutral) ||
         head::capture(nif,"Face",4,{})) return 13;
     if (!head::capture(nif,"Renamed",0,neutral)) return 14;
@@ -1035,7 +1057,8 @@ try {
             std::vector<Vec3> local;
             for (auto p : part.points) local.push_back(part.basis.inverse(p));
             const auto bound = head::capture(body,part.name,local.size(),local);
-            if (!bound || bound->triangles != part.triangles || bound->points.size() != part.points.size()) return 16;
+            if (!bound || bound->triangles != part.triangles || bound->points.size() != part.points.size() ||
+                bound->mirrorReference != part.points) return 16;
             for (std::size_t i=0; i<part.points.size(); ++i) {
                 const auto a = part.points[i], b = bound->points[i];
                 if (std::abs(a.x-b.x) > 0.001F || std::abs(a.y-b.y) > 0.001F ||
