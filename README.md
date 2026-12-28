@@ -1,5 +1,10 @@
 # OpenRaceMenuBackend 1.2.4
 
+> [!WARNING]
+> **Do not update the OpenRaceMenu interface beyond [version 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) while using OpenRaceMenuBackend 1.2.4.**
+> The OpenRaceMenu team [announced that the next interface update will block this backend](https://www.nexusmods.com/skyrimspecialedition/mods/205760?tab=posts&comment_id=182730624).
+> Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it. I’m developing a new frontend for this backend.
+
 An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). It provides character editing, presets, Sculpt, camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use its native, Papyrus and Scaleform interfaces without installing original RaceMenu.
 
 **[Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/205760) · [Release notes](RELEASE_NOTES.md) · [Installation](#installation-and-rollback) · [Optional masters](#optional-masters) · [Known issues](KNOWN_ISSUES.md) · [Build from source](#build)**
