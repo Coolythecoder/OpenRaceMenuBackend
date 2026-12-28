@@ -57,7 +57,9 @@ def desktop(build, temp):
 
 def xml(node):
     XML.indent(node)
-    return XML.tostring(node, encoding="utf-8", xml_declaration=True)
+    # Vortex Lite validates the decoded script via a UTF-16 stream. A
+    # single-quoted UTF-8 declaration survives conversion and breaks parsing.
+    return XML.tostring(node, encoding="utf-8", xml_declaration=False)
 
 
 def configure(files):

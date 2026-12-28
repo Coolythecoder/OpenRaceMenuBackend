@@ -2,6 +2,7 @@
 
 ## 1.3 public preview
 
+- Fix Vortex Lite's XML parsing error at line 1, position 39 in the combined installer. All 17 installation plans passed offline verification with the native installer engine.
 - Bundle the OpenRaceMenu frontend fork and backend in one FOMOD. The backend and bridge now report 1.3.0. The bundled companion retains version 1.0.1.
 - Read the native paint catalog in the texture picker, filter makeup by race and sex, and show the detected base skin texture path when available.
 - Add an experimental Skyrim VR 1.4.15 option with SKSEVR 2.0.12 and the unmodified VR Address Library 0.328.0. Headset testing is pending. The installer offers the filename bridge, optional masters and Frost theme only on desktop.

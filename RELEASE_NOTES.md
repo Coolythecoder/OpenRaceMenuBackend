@@ -1,6 +1,12 @@
 # OpenRaceMenuBackend 1.3.0
 
-**Public preview. Install `OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip` in Mod Organizer 2 or Vortex.** The installer includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), backend, scripts and three matching DLLs. Disable standalone OpenRaceMenu UI packages and original RaceMenu in this profile.
+**Public preview. Install the combined 1.3 FOMOD in Mod Organizer 2 or Vortex.** The installer includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), backend, scripts and three matching DLLs. Disable standalone OpenRaceMenu UI packages and original RaceMenu in this profile.
+
+## 1.3 Vortex installer fix
+
+The corrected `v1.3` source omits the XML declarations that caused Vortex Lite to stop at line 1, position 39. The fix changes only the two installer XML files. All 80 other files are identical, so a working 1.3 installation needs no update.
+
+If installation failed, install `Open-Source-RaceMenu-1.3-FOMOD-Fix.zip`, enable it and deploy before loading an existing save. The SHA-256 of this corrected archive is `b303fccf54f540f90afee81f8f75680d1212706ace95ea92c6f53cf1d0067632`. Local builds retain the original output filename.
 
 ## What's new in 1.3
 

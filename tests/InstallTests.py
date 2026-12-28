@@ -8,11 +8,13 @@ import struct
 import sys
 import zlib
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree as XML
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from check_install import FRONTEND, RUNTIME, MASTERS, check, masters, presentation_only
 from fomod import build_installer, installer_name
+import bundle_preview
 
 
 def plugin(*needs):
@@ -458,6 +460,17 @@ def fomod_test(root):
             output.writestr("SEQ/" + Path(name).stem + ".seq", b"x")
     compatibility = {"Modern": b"ae-compat", "Legacy": b"se-compat"}
     build_installer(root, version, compatibility)
+    # Test the combined installer too. Vortex transcodes the script string
+    # before validation, so parsing the original ZIP bytes alone is insufficient.
+    with ZipFile(archive) as package:
+        files = {name: package.read(name) for name in (bundle_preview.CONFIG, bundle_preview.INFO)}
+    bundle_preview.configure(files)
+    for name, tag in ((bundle_preview.CONFIG, "config"), (bundle_preview.INFO, "fomod")):
+        raw = files[name]
+        assert raw.startswith(b"<" + tag.encode()), f"{name} must start at the root element"
+        converted = b"\xfe\xff" + raw.decode("utf-8").encode("utf-16-be")
+        assert XML.fromstring(converted).tag == tag
+    assert len(XML.fromstring(files[bundle_preview.CONFIG]).findall("installSteps/installStep")) == 2
     with ZipFile(archive, "a") as output:
         output.writestr("Common/../../outside", b"ignored")
     with ZipFile(archive) as package:

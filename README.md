@@ -2,7 +2,9 @@
 
 Open Source RaceMenu brings character editing, presets, Sculpt and appearance saves together in one installer. The backend retains the name `OpenRaceMenuBackend` in filenames, logs and developer tools.
 
-**Install `OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip` in MO2 or Vortex.** The ZIP includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), the independent SKSE backend, matching native companion and scripts. Disable any standalone OpenRaceMenu interface and original RaceMenu in this test profile. No separate UI download is needed.
+**Install the corrected 1.3 FOMOD in MO2 or Vortex.** The ZIP includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), the independent SKSE backend, matching native companion and scripts. Disable any standalone OpenRaceMenu interface and original RaceMenu in this test profile. No separate UI download is needed.
+
+If Vortex reports `Xml_InvalidCharacter, 1, 39`, use `Open-Source-RaceMenu-1.3-FOMOD-Fix.zip` or rebuild from the corrected `v1.3` tag. Check that the mod is enabled and deployed before loading a save. A working 1.3 installation needs no update. [Installer details and checksum](RELEASE_NOTES.md#13-vortex-installer-fix)
 
 The backend provides character editing, presets, Sculpt, desktop camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use the native, Papyrus and Scaleform interfaces. The backend and bridge report 1.3.0. The bundled `OpenRaceMenu.dll` companion retains version 1.0.1.
 
