@@ -4,6 +4,7 @@
 
 #include <REX/W32/KERNEL32.h>
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <utility>
 
@@ -56,6 +57,26 @@ void installPreviewFrames() noexcept
     if (!REX::W32::GetModuleHandleW(L"OBody.dll")) return;
     const auto mod = REX::W32::GetModuleHandleW(L"SKSEMenuFramework.dll");
     if (!mod) return;
+    using GetAPIVersion = std::uint32_t (*)();
+    using GetVersion = float (*)();
+    const auto apiVersion = reinterpret_cast<GetAPIVersion>(REX::W32::GetProcAddress(mod, "GetMenuFrameworkAPIVersion"));
+    const auto versionFn = reinterpret_cast<GetVersion>(REX::W32::GetProcAddress(mod, "GetMenuFrameworkVersion"));
+    if (apiVersion) {
+        const auto api = apiVersion();
+        if (api != 1) {
+            SKSE::log::warn("Skipping SKSEMenuFramework after-render listener for unsupported API version {}", api);
+            return;
+        }
+    } else if (!versionFn) {
+        SKSE::log::warn("Skipping SKSEMenuFramework after-render listener: missing version export");
+        return;
+    } else {
+        const auto version = versionFn();
+        if (!std::isfinite(version) || version < 3.f || version >= 4.f) {
+            SKSE::log::warn("Skipping SKSEMenuFramework after-render listener for unsupported version {}", version);
+            return;
+        }
+    }
     using Register = std::int64_t (*)(void (__stdcall *)(MenuEvent), float);
     const auto add = reinterpret_cast<Register>(REX::W32::GetProcAddress(mod, "RegisterEventPriority"));
     // Both plugins are process-lifetime services. Never register or remove
