@@ -3,7 +3,7 @@
 > [!WARNING]
 > **Do not update the OpenRaceMenu interface beyond [version 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) while using OpenRaceMenuBackend 1.2.4.**
 > The OpenRaceMenu team [announced that the next interface update will block this backend](https://www.nexusmods.com/skyrimspecialedition/mods/205760?tab=posts&comment_id=182730624).
-> Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it. I’m developing a new frontend for this backend.
+> Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it. The [forked interface](https://github.com/Coolythecoder/open-racemenu) is for matching development builds.
 
 An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). It provides character editing, presets, Sculpt, camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use its native, Papyrus and Scaleform interfaces without installing original RaceMenu.
 
@@ -14,7 +14,9 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 **Development builds** use the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu).
 The new picker combines ordinary registrations with the backend's tattoo and makeup catalog and can show the base skin texture. Pair the fork's `package_ui` archive with the corresponding development DLLs. The [separate experimental Skyrim VR build](VR.md) requires Skyrim VR 1.4.15, SKSEVR 2.0.12 and VR Address Library 0.328.0. Headset testing is pending.
 
-**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.4-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
+The desktop API preview installer and the experimental VR preview ZIP each include the forked interface. Choose one preview for your runtime and disable any other copies of the interface in that test profile.
+
+**For the published 1.2.4 release in MO2 or Vortex, install `OpenRaceMenuBackend-1.2.4-fomod.zip`.** It includes both desktop runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
 
 | Installer choice | Requirements |
 | --- | --- |
