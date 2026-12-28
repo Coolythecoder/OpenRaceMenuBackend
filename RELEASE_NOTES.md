@@ -34,7 +34,7 @@ Use the combined installer in your mod manager. The [standalone ZIPs](README.md#
 | Runtime choice | Requirements |
 | --- | --- |
 | Skyrim 1.6.640 through 1.7.x | Matching SKSE and Address Library. |
-| Skyrim 1.5.97 only (experimental) | [SKSE 2.0.20](https://skse.silverlock.org/) and the [Special Edition Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444). |
+| Skyrim 1.5.97 only (supported) | [SKSE 2.0.20](https://skse.silverlock.org/) and the [Special Edition Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444). |
 
 **Optional masters.** The checkbox adds `RaceMenu.esp`, `RaceMenuPlugin.esp` and both SEQ files. Use it only for a mod or save requiring these forms or for the node-scale quest. OBody NG 5.3.0 alone needs only the backend APIs.
 
@@ -45,7 +45,7 @@ Use the combined installer in your mod manager. The [standalone ZIPs](README.md#
 1. Use a separate profile and keep a backup of each `.ess` with its matching `.skse`. Install SKSE and Address Library matching your Skyrim runtime, plus the Microsoft x64 Visual C++ runtime.
 2. Install OpenRaceMenu 1.0.1 for its interface files. Disable original RaceMenu, its DLL, scripts and any repacked RaceMenu archive. Disable older backends and standalone OpenBodyMorph providers.
 3. Run the FOMOD through your mod manager. Let the backend win the `SKSE/Plugins/OpenRaceMenu.dll` conflict. In MO2, give the backend higher numeric priority than OpenRaceMenu in the left pane and confirm the winner in the Data tab. This matters on 1.5.97 because the original interface DLL lacks the old SKSE query export. Keep the OpenRaceMenu interface files, translations and `openrm.ini` enabled. Load any required masters before their dependents.
-4. Keep your usual meshes, morph files and texture packs. Launch through SKSE. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-1-1-0` and `Registered the CharGen Scaleform provider`. The companion log should include `OpenRaceMenuBackend preview interface v1` on modern runtimes or `3D preset preview disabled for Skyrim 1.5.97` on the older runtime.
+4. Keep your usual meshes, morph files and texture packs. Launch through SKSE. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-2-0-0` and `Registered the CharGen Scaleform provider`. The companion log should include `OpenRaceMenuBackend preview interface v1` on modern runtimes or `3D preset preview disabled for Skyrim 1.5.97` on the older runtime.
 5. Load a disposable character before using a normal save. Check the editor, existing appearance and equipment. Save in a new slot, restart and check the character again.
 
 ## Compatibility and limits
