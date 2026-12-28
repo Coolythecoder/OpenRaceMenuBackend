@@ -417,8 +417,15 @@ public:
     Result ProcessEvent(const SKSE::CameraEvent* e,RE::BSTEventSource<SKSE::CameraEvent>*) override
     {
         if (e) body::previewCamera(*e);
-        if (e && e->newState && (e->newState->id==RE::CameraStates::kThirdPerson ||
-            (watchPaint && e->newState->id==RE::CameraStates::kFirstPerson))) resumeLoadedPlayer();
+        if (e && e->newState) {
+            const auto state=e->newState->id;
+#ifdef ORM_SKYRIM_VR
+            const bool playerView=state==RE::CameraStates::kVR || state==RE::CameraStates::kVRThirdPerson;
+#else
+            const bool playerView=state==RE::CameraStates::kThirdPerson;
+#endif
+            if (playerView || (watchPaint && state==RE::CameraStates::kFirstPerson)) resumeLoadedPlayer();
+        }
         return Result::kContinue;
     }
     Result ProcessEvent(const RE::TESSwitchRaceCompleteEvent* e,RE::BSTEventSource<RE::TESSwitchRaceCompleteEvent>*) override

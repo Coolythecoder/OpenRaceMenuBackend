@@ -5,6 +5,7 @@
 #include "Configuration.h"
 #include "FaceRuntime.h"
 #include "Items.h"
+#include "PlayerTints.h"
 #include "Presets.h"
 #include "State.h"
 #include "SkeletonRuntime.h"
@@ -51,10 +52,13 @@ struct Editing {
     std::optional<Hair> hair;
     std::optional<RE::TESNPC::FaceData> morphs,parts;
     menu::HairReadback hairReadback;
+#ifndef ORM_SKYRIM_VR
     bool lightEnabled{true};
+#endif
     menu::Publication publication;
 };
 Editing editing;
+#ifndef ORM_SKYRIM_VR
 struct PreviewLamp {
     RE::NiPointer<RE::NiPointLight> lamp;
     RE::NiPointer<RE::ShadowSceneNode> scene;
@@ -114,6 +118,7 @@ struct PreviewLamp {
 // The engine owns the renderer at shutdown. Clear scene references on the
 // game task queue while it is still alive, never from a DLL destructor.
 auto& previewLamp=*new PreviewLamp;
+#endif
 quest::Recovery recovery;
 
 std::uint32_t rgb(const RE::Color& c)
@@ -137,7 +142,7 @@ void scheduleRecovery(std::optional<quest::Appearance> pendingQuest)
         if (!player || !player->GetActorBase()) return;
         try {
             std::vector<quest::Mask> current;
-            auto& masks=player->GetPlayerRuntimeData().tintMasks;
+            auto& masks=playerTints(*player).tintMasks;
             const auto count=std::min<std::size_t>(masks.size(),saved.masks.size());
             current.reserve(count);
             for (std::uint32_t i=0; i<count; ++i) {
@@ -188,7 +193,7 @@ bool publishTints(RE::PlayerCharacter& player, bool textures, bool rebuild=false
 {
     auto* npc = player.GetActorBase();
     if (!npc) return false;
-    auto& masks = player.GetPlayerRuntimeData().tintMasks;
+    auto& masks = playerTints(player).tintMasks;
     std::vector<std::string> rows;
     menu::Warpaints paints;
     for (std::uint32_t i = 0; i < masks.size() && i < 1000; ++i) {
@@ -242,7 +247,7 @@ bool changeMask(RE::PlayerCharacter& player, const Message& m)
 {
     const auto slot = menu::tintSlot(m.value);
     if (!slot || slot->type >= 15) return false;
-    auto& masks = player.GetPlayerRuntimeData().tintMasks;
+    auto& masks = playerTints(player).tintMasks;
     std::uint32_t ordinal{};
     for (std::uint32_t i = 0; i < masks.size(); ++i) {
         auto* mask = masks[i];
@@ -310,7 +315,7 @@ void publishSliders(RE::PlayerCharacter& player)
     if (!categories.empty()) sendMenu("RSM_AddCategories", std::move(categories));
     if (!rows.empty()) sendMenu("RSM_AddSliders", rows, MenuRows::batched);
     SKSE::log::info("Queued {} face sliders and {} tint slots", rows.size(),
-        player.GetPlayerRuntimeData().tintMasks.size());
+        playerTints(player).tintMasks.size());
 }
 
 void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& menu, bool& dirty, bool& publish)
@@ -337,7 +342,9 @@ void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& men
         // Skyrim can restore a vanilla palette entry while opening the menu.
         // Restore the custom colour before notifying the frontend.
         if (appearance.hair) applyHair(player,*appearance.hair,true);
+#ifndef ORM_SKYRIM_VR
         if (editing.lightEnabled) previewLamp.show(menu,player);
+#endif
         publishSliders(player);
         editing.hairReadback.published(name=="RSM_Initialized",publishTints(player,true,rebuild));
         visuals::publish(player);
@@ -374,7 +381,7 @@ void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& men
     } else if (name == "RSM_RequestTintSave") {
         editing.masks.reset();
         menu::PresetTints captured{presetOwner(),{}};
-        auto& masks = player.GetPlayerRuntimeData().tintMasks;
+        auto& masks = playerTints(player).tintMasks;
         for (std::uint32_t i=0;i<masks.size();++i)
             if (masks[i]) captured.slots.push_back(readMask(*masks[i],i));
         editing.masks=std::move(captured);
@@ -383,10 +390,12 @@ void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& men
         if (saved && !saved->slots.empty()) setTints(player,saved->slots);
         visuals::publish(player);
         dirty = publish = true;
+#ifndef ORM_SKYRIM_VR
     } else if (name == "RSM_ToggleLight") {
         editing.lightEnabled=m.value!=0;
         if (editing.lightEnabled) previewLamp.show(menu,player);
         else previewLamp.clear();
+#endif
     } else if (name == "RSM_RequestSaveClipboard") {
         copyFace(*npc);
     } else if (name == "RSM_RequestLoadClipboard") {
@@ -434,6 +443,51 @@ void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& men
     }
 }
 
+#ifdef ORM_SKYRIM_VR
+// Camera.as calls the vanilla ZoomPC delegate directly on a toggle and as
+// a wheel fallback when the native camera position is unavailable. Override
+// only those desktop controls on this movie's camera, never GameDelegate.
+class TrackedView final : public RE::GFxFunctionHandler {
+public:
+    void Call(Params& p) override
+    {
+        if (p.retVal) p.retVal->SetUndefined();
+        if (!p.movie || !p.thisPtr || !p.thisPtr->IsObject()) return;
+        RE::GFxValue owner, message;
+        if (!p.thisPtr->GetMember("menu",&owner) || !owner.IsObject()) return;
+        p.movie->CreateString(&message,"Desktop camera and face light controls are unavailable in VR.");
+        owner.Invoke("status",nullptr,&message,1);
+    }
+};
+
+void guardTrackedView(RE::GFxMovieView& movie,std::uint64_t current)
+try {
+    // Only the UI task touches this token. Retry on the first publication
+    // if the movie was still initializing when the menu opened.
+    static std::optional<std::uint64_t> guarded;
+    if (guarded==current) return;
+    RE::GFxValue camera;
+    if (!movie.GetVariable(&camera,"_root.OpenRaceMenu.camera") || !camera.IsObject()) return;
+    RE::GFxValue disabled;
+    auto* handler=new TrackedView;
+    movie.CreateFunction(&disabled,handler);
+    handler->Release();
+    if (disabled.IsUndefined() || disabled.IsNull()) return;
+    bool complete=true;
+    for (const auto* control : {"zoom","toggleZoom","toggleLight","setValue"})
+        if (!camera.SetMember(control,disabled)) complete=false;
+    // capture() leaves offsets unset when a camera is unavailable, but
+    // render() still formats all three disabled rows. Supply only their
+    // display values. The position and rotation remain unavailable.
+    RE::GFxValue offsets;
+    movie.CreateObject(&offsets);
+    if (complete && camera.SetMember("light",false) && offsets.IsObject() &&
+        offsets.SetMember("x",0.0) && offsets.SetMember("y",0.0) && offsets.SetMember("z",0.0) &&
+        camera.SetMember("offsets",offsets)) guarded=current;
+    else SKSE::log::warn("Cannot disable all desktop camera controls for VR");
+} catch (...) {SKSE::log::warn("Could not configure the editor for a tracked VR camera");}
+#endif
+
 class Sink final : public RE::BSTEventSink<SKSE::ModCallbackEvent>, public RE::BSTEventSink<RE::MenuOpenCloseEvent>,
     public RE::BSTEventSink<RE::InputEvent*> {
     using Result = RE::BSEventNotifyControl;
@@ -467,8 +521,9 @@ class Sink final : public RE::BSTEventSink<SKSE::ModCallbackEvent>, public RE::B
 public:
     static void script(RE::StaticFunctionTag*,RE::BSFixedString action,RE::BSFixedString text,float value)
     {
-        if (!session.load() || text.size()>1024 || !std::isfinite(value)) return;
+        if (!session.load() || !std::isfinite(value)) return;
         const auto event = menu::eventName(action.c_str());
+        if (text.size()>(event=="RSM_OverlayTextureChange" ? 8200u : 1024u)) return;
         if (!event.empty()) return queue({std::string(event),text.c_str(),value});
         constexpr std::string_view commands[]{"ORM_SaveHair","ORM_LoadHair","ORM_SaveMorphs","ORM_LoadMorphs",
             "ORM_SavePresets","ORM_LoadPresets","ORM_ClearTints","ORM_UpdateTints","ORM_UpdateOverlays",
@@ -489,8 +544,9 @@ public:
     }
     Result ProcessEvent(const SKSE::ModCallbackEvent* e, RE::BSTEventSource<SKSE::ModCallbackEvent>*) override
     {
-        if (!e || !session.load() || e->strArg.size()>1024 || !std::isfinite(e->numArg)) return Result::kContinue;
+        if (!e || !session.load() || !std::isfinite(e->numArg)) return Result::kContinue;
         const auto name=menu::eventName(std::string_view(e->eventName));
+        if (e->strArg.size()>(name=="RSM_OverlayTextureChange" ? 8200u : 1024u)) return Result::kContinue;
         if (!name.empty()) queue({std::string(name),e->strArg.c_str(),e->numArg});
         return Result::kContinue;
     }
@@ -517,15 +573,27 @@ public:
                 if (ticket==cacheEvent && epoch==stateGeneration()) items::cache(open,dyes::TextureUse::editor);
             });
             if (e->opening) {
+#ifdef ORM_SKYRIM_VR
+                SKSE::GetTaskInterface()->AddUITask([expected=session.load()] {
+                    auto* ui=RE::UI::GetSingleton();
+                    if (!ui || session!=expected) return;
+                    const auto menu=ui->GetMenu<RE::RaceSexMenu>();
+                    if (menu && menu->uiMovie) guardTrackedView(*menu->uiMovie,expected);
+                });
+#endif
                 // OpenRaceMenu announces readiness after a 500 ms quiet period.
                 // Retain a delayed fallback for movies without that notification.
                 fallbackAt = nowMs()+1000;
                 return Result::kContinue;
             }
+#ifndef ORM_SKYRIM_VR
             const auto closing=session.load();
+#endif
             beginMenu(MenuTransition::close);
-            postGame([closing] {
+            postGame([=] {
+#ifndef ORM_SKYRIM_VR
                 if (previewLamp.sessionID<=closing) previewLamp.clear();
+#endif
                 if (auto* player = RE::PlayerCharacter::GetSingleton()) equipment::requestSkeleton(player->GetFormID());
             });
         }
@@ -549,10 +617,12 @@ void resetMenu()
 {
     ++cacheEvent;
     beginMenu(MenuTransition::reset);
+#ifndef ORM_SKYRIM_VR
     const auto version=session.load();
     postGame([version] {
         if (previewLamp.sessionID<version) previewLamp.clear();
     });
+#endif
 }
 
 namespace {
@@ -629,7 +699,9 @@ void reportDelivery(std::uint64_t expected,std::string_view method,bool success)
 
 void beginMenu(MenuTransition mode)
 {
+#ifndef ORM_SKYRIM_VR
     beginCameraSession(mode==MenuTransition::bind);
+#endif
     cancelLoadedPlayer();
     beginFaceSession();
     fallbackAt = 0;
@@ -652,6 +724,9 @@ void sendMenu(std::string method, std::vector<std::string> rows, MenuRows mode)
         const auto menu = ui->GetMenu<RE::RaceSexMenu>();
         auto* movie = menu ? menu->uiMovie.get() : nullptr;
         if (!movie || session != expected) return;
+#ifdef ORM_SKYRIM_VR
+        guardTrackedView(*movie,expected);
+#endif
         if (method=="RSM_AddTints" || method=="RSM_AddSliders") applyPanelTints(*movie,expected);
         const auto path = "_root.RaceSexMenuBaseInstance.RaceSexPanelsInstance." + method;
         const auto start=nowMs();

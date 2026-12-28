@@ -1,5 +1,14 @@
 # Runtime tests
 
+For Skyrim VR follow the [isolated headset checklist](VR.md). For the
+development frontend on each runtime, open a body slot's texture list and
+check entries from multiple packs. Preview a multichannel tattoo, cancel it
+and inspect the original material. Apply it again and reload a new save.
+Check **View base skin texture** with an attached skin, then switch race or
+sex and reopen a makeup picker. Confirm slider order, the original labels
+and absence of stale entries. Compare with the original UI's ordinary
+registrations. Do not infer a pass from the offline controller tests.
+
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
 ## 1.2.4 paints and reskins

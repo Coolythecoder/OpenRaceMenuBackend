@@ -1,8 +1,8 @@
 # Rebuild the pinned native front end against the same CommonLib as our
 # backend. The existing OpenRaceMenu interface files stay in the user's mod.
 FetchContent_Declare(openrm_frontend
-    URL https://codeload.github.com/Wuerfelhusten/open-racemenu/zip/04649d66252c3ba0668a1fd8fb9c232b0f6a1247
-    URL_HASH SHA256=fffa0aeb9222df656fa3dae8414ff0c492cf7169289e56ab09dd347bd0db0b13
+    URL https://codeload.github.com/Coolythecoder/open-racemenu/zip/d6396d52a623b135139c59d3888bc44a52718eeb
+    URL_HASH SHA256=59fc71087d0b5f53cf6048568fc0b7400be39a9c1dba47a87588f3600ee38e3e
     SOURCE_SUBDIR native-sources-only)
 FetchContent_Declare(nifly
     URL https://codeload.github.com/ousnius/nifly/zip/cca0a770094bb962fb28ea1fec5ea903e68fda8e
@@ -14,7 +14,17 @@ if(NOT OPENRM_VERSION STREQUAL "1.0.1")
     message(FATAL_ERROR "The companion requires OpenRaceMenu 1.0.1 sources")
 endif()
 set(native "${openrm_frontend_SOURCE_DIR}/source/native")
-if(ORM_SKYRIM_1597)
+if(NOT EXISTS "${native}/previews/include/BackendPaints.h")
+    message(FATAL_ERROR "Use the pinned OpenRaceMenu fork or clear the old FETCHCONTENT_SOURCE_DIR_OPENRM_FRONTEND override")
+endif()
+if(ORM_SKYRIM_VR)
+    # An old FetchContent source override must never select the desktop hooks.
+    file(READ "${native}/previews/src/Hooks.cpp" hook_source)
+    if(NOT hook_source MATCHES "bool Compatible\\(\\)" OR NOT hook_source MATCHES "ORM_SKYRIM_VR")
+        message(FATAL_ERROR "The VR target requires the matching Coolythecoder/open-racemenu fork")
+    endif()
+endif()
+if(ORM_SKYRIM_1597 OR ORM_SKYRIM_VR)
     include("${CMAKE_CURRENT_LIST_DIR}/LegacyFrontend.cmake")
 endif()
 add_subdirectory("${native}/previews" frontend)
@@ -80,6 +90,7 @@ target_include_directories(OpenRaceMenuBackend SYSTEM PRIVATE
 set(preview_src "${native}/previews/src")
 target_include_directories(OpenRaceMenu PRIVATE "${PROJECT_SOURCE_DIR}/include" "${PROJECT_SOURCE_DIR}/src/plugin"
     "${preview_src}")
+target_compile_definitions(OpenRaceMenu PRIVATE OPENRM_BACKEND_API=1)
 target_sources(OpenRaceMenu PRIVATE "${PROJECT_SOURCE_DIR}/src/plugin/GameQueue.cpp")
 foreach(unit IN ITEMS PresetPipeline PresetRuntime MenuDialogs main)
     set(original "${preview_src}/${unit}.cpp")

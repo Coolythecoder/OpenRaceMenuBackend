@@ -1,5 +1,14 @@
 # Known issues
 
+The [VR build](VR.md) is experimental. No headset run has confirmed input,
+stereo rendering, naming or persistence. The desktop camera and lighting
+controls, OBody camera switch, standalone preview actor and filename bridge
+are excluded. This build accepts the exact VR Address Library 0.328.0 CSV.
+
+The fork's catalog picker needs the matching development preview DLL. With
+the older interface or a missing service, only ordinary registrations appear.
+The base skin path is omitted when no eligible skin mesh is attached.
+
 This file tracks limitations of the independent backend. Each release also includes its [parity matrix](PARITY_MATRIX.md) and [manual checks](RUNTIME_TESTS.md).
 
 ## 1.2.4 paints and reskins

@@ -2,6 +2,7 @@
 // The consumer sees only the SDK, CommonLib and the test's actor tokens.
 #include <RE/Skyrim.h>
 #include "orm/ClientSKSE.h"
+#include "BackendPaints.h"
 #include "orm/TintMaskInterface.h"
 #include "interop/ServicesWire.h"
 #include "../src/companion/BridgeIdentity.h"
@@ -18,6 +19,7 @@ int wmain(int argc, wchar_t** argv)
     REQUIRE(module);
     const auto client = api::connect();
     REQUIRE(client && !client.get<IBodyMorphInterface>());
+    REQUIRE(openrm::backend::Paints(client,3,0x1234,1).empty());
     const auto publish = reinterpret_cast<ServicesTrace* (*)()>(REX::W32::GetProcAddress(module,"publishForTest"));
     REQUIRE(publish);
     const auto trace = publish();
@@ -39,9 +41,17 @@ int wmain(int argc, wchar_t** argv)
     auto* body = client.get<IBodyMorphInterface>();
     auto* catalog=client.get<api::PaintCatalog>();
     REQUIRE(catalog && !query("ORM_PaintCatalog",2) && catalog->Request());
+    REQUIRE(openrm::backend::Paints(client,3,0x1234,1)==std::vector<std::string>{"Eyeliner;;Masks/Eyeliner.dds"});
+    REQUIRE(openrm::backend::Paints(client,3,0x1234,0).empty());
+    REQUIRE(openrm::backend::Paints(client,3,0x4321,1).empty());
+    REQUIRE(openrm::backend::Paints(client,256,0x4321,0)==
+        std::vector<std::string>{"Ink;;Body/Ink.dds|Body/Ink_n.dds"});
+    REQUIRE(openrm::backend::Paints(client,257,0x4321,0).empty());
+    for (double kind : {-1.,3.5,6.,15.,128.,260.})
+        REQUIRE(!openrm::backend::PaintKind(kind));
     bool visited{};
     REQUIRE(catalog->Visit(&visited,[](void* target,const api::PaintEntry* row) noexcept {
-        *static_cast<bool*>(target)=row->sourceFormID==0x1234 && row->sex==1 && row->kind==3 &&
+        if (row->kind==3) *static_cast<bool*>(target)=row->sourceFormID==0x1234 && row->sex==1 &&
             row->tintIndex==10 && std::string_view(row->textures)=="Masks/Eyeliner.dds";
         return true;
     }) && visited);

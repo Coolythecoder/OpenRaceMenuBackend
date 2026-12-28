@@ -36,6 +36,28 @@ void returnRotation(Params& p, const RE::NiAVObject* node)
     }
 }
 
+}  // namespace
+
+void getPlayerPosition(Params& p, RE::RaceSexMenu&)
+{
+    returnPosition(p, playerModel().get());
+}
+
+void getPlayerRotation(Params& p, RE::RaceSexMenu&)
+{
+    returnRotation(p, playerModel().get());
+}
+
+#ifdef ORM_SKYRIM_VR
+// Camera.as treats an undefined position as unavailable. Keep the native
+// bindings so the same movie can load, but never move a tracked camera or
+// rotate the player's model underneath the headset and controller poses.
+void getCameraPosition(Params& p, RE::RaceSexMenu&) { p.retVal->SetUndefined(); }
+void getCameraRotation(Params& p, RE::RaceSexMenu&) { p.retVal->SetUndefined(); }
+void setCameraPosition(Params& p, RE::RaceSexMenu&) { p.retVal->SetUndefined(); }
+void setPlayerRotation(Params& p, RE::RaceSexMenu&) { p.retVal->SetUndefined(); }
+#else
+namespace {
 using Access=camera::PanelAccess<RE::GFxValue>;
 
 bool makePoint(RE::GFxMovie& movie,RE::GFxValue& object,const Position& p)
@@ -194,16 +216,6 @@ void getCameraRotation(Params& p, RE::RaceSexMenu& menu)
     if (p.retVal->IsArray()) queueView(*p.movie,reinterpret_cast<std::uintptr_t>(root.get()));
 }
 
-void getPlayerPosition(Params& p, RE::RaceSexMenu&)
-{
-    returnPosition(p, playerModel().get());
-}
-
-void getPlayerRotation(Params& p, RE::RaceSexMenu&)
-{
-    returnRotation(p, playerModel().get());
-}
-
 void setCameraPosition(Params& p, RE::RaceSexMenu& menu)
 {
     const auto& input = p.args[0];
@@ -256,4 +268,5 @@ void setPlayerRotation(Params& p, RE::RaceSexMenu&)
     }
 }
 
+#endif
 }  // namespace orm::plugin

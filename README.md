@@ -11,6 +11,9 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 
 ## Choosing a download
 
+**Development builds** use the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu).
+The new picker combines ordinary registrations with the backend's tattoo and makeup catalog and can show the base skin texture. Pair the fork's `package_ui` archive with the corresponding development DLLs. The [separate experimental Skyrim VR build](VR.md) requires Skyrim VR 1.4.15, SKSEVR 2.0.12 and VR Address Library 0.328.0. Headset testing is pending.
+
 **For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.4-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
 
 | Installer choice | Requirements |
@@ -57,7 +60,7 @@ The installer includes an optional **Frost** skin. Leave it unchecked to keep th
 - The [1.0.2 Eldergleam NG retest](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) passed on Skyrim 1.5.97. Sculpt recorded 12 mirrored edits on a male Nord. The original SMP hairstyle has off-screen coverage only.
 - On Skyrim 1.7.104 with SKSE 2.3.1 and the OpenRaceMenu 1.0.1 companion, [1.0.0 passed launch, existing-save restoration and a fresh save comparison](RUNTIME_TESTS.md#100-release-check). [Earlier tests](RUNTIME_TESTS.md#current-profile-checklist) cover the editor and other gameplay features across the 0.17 series.
 - The tester confirmed OBody NG 5.3.0, High Poly Head, equipment, skeletons and physics on one profile. The [compatibility matrix](PARITY_MATRIX.md#third-party-compatibility) distinguishes individual mod features, API dependencies and hard ESP masters.
-- Skyrim VR, other 1.5.x versions and builds between 1.5.97 and 1.6.640 are unsupported. Check each runtime and mod combination in a separate profile.
+- The desktop installer excludes Skyrim VR, other 1.5.x versions and builds between 1.5.97 and 1.6.640. Check each runtime and mod combination in a separate profile.
 - Private hooks into `skee64.dll` and original RaceMenu assets are outside the replacement API. See the [known limitations](KNOWN_ISSUES.md), [method comparison](PARITY_MATRIX.md) and [release history](CHANGELOG.md).
 
 ## Installation and rollback
@@ -103,6 +106,8 @@ Restart Skyrim after deployment. [See the 0.17.0 example](RUNTIME_TESTS.md#0170-
    save and its original co-save for a rollback to RaceMenu.
 
 ## Discovering paints and character skins
+
+The development frontend calls `ORM_GetInterface_v1` through the SDK and reads `ORM_PaintCatalog` v1 when a texture picker opens. The picker keeps existing localized labels and deduplicates diffuse paths. It filters makeup by race and sex without changing native slider positions. The ordinary registration list remains available if the service is missing. The overlay slot's read-only **View base skin texture** uses the same attached-surface lookup as the Papyrus function below.
 
 From a dependent Papyrus script with the packaged 1.2.4 sources available, request paint registrations once after loading, with the editor closed. The request starts asynchronous callbacks. Read again when `CharGen.ORMPaintRevision()` changes. A successful request does not mean every quest has replied. Rate-limit retries and stop polling when your menu closes.
 

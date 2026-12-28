@@ -1,5 +1,10 @@
 # RaceMenu parity matrix
 
+| Development extension | Implementation | Offline evidence | Remaining validation |
+| --- | --- | --- | --- |
+| Texture picker | Frontend `BackendPaints.h`, `Colors.as`, `Details.as` and backend `Overlays.cpp` | ClientHost loads the production service export. MenuInterop exercises fallback, race changes, mask order, duplicate paths, skin information and Cancel. | Verify rendering and selection with live add-on packs. |
+| Skyrim VR 1.4.15 | `RuntimeTarget.h`, `VRPreflight.h`, `PlayerTints.h`, renderer helpers and fork menu hooks | Loader tests, reference slot checks, malformed inputs and native builds | [Headset checklist](VR.md). This extension is outside the desktop release's parity claim. |
+
 The comparison targets [SKEE at cf9f411](https://github.com/expired6978/SKSE64Plugins/tree/cf9f41119c9c9759072d1521f80b063c96c496d9/skee64) and [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/tree/04649d66252c3ba0668a1fd8fb9c232b0f6a1247). Original paths are relative to skee64. The replacement paths are relative to this repository. Test columns report only exercised behavior. See [runtime evidence](RUNTIME_TESTS.md) for the versions and limitations of recorded sessions.
 
 | Feature or method | Reference | Replacement | Behavior difference | Status | Automated test | In game | Remaining work |

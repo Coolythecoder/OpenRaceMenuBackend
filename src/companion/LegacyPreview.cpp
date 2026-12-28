@@ -1,16 +1,16 @@
 #include "PresetActor.h"
 
-// No verified 1.5.97 ABI for the independent browser actor and its renderer
+// No verified SE or VR ABI for the independent browser actor and its renderer
 // exit queue. Keep the document reader, race/sex choices and player import
 // active, and let the normal preview error path finish each request.
 namespace openrm::presets {
 namespace {
-constexpr auto unavailable = "3D preset preview unavailable on Skyrim 1.5.97";
+constexpr auto unavailable = "3D preset preview unavailable on @legacy_runtime@";
 }
 
 void PreviewActor::Initialize()
 {
-    SKSE::log::info("3D preset preview disabled for Skyrim 1.5.97");
+    SKSE::log::info("3D preset preview disabled for @legacy_runtime@");
 }
 void PreviewActor::Detach() {}
 void PreviewActor::PinForExit() {}

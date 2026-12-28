@@ -180,9 +180,18 @@ void publish(RE::Actor& actor)
     const auto data=storedAppearance().materialsFor(subject(actor),Kind::node);
     for (unsigned i = 0; i < 4; ++i) {
         std::vector<std::string> rows;
+        // Read the base material on the game thread, never from the movie.
+        // The optional fifth field leaves the original four columns intact.
+        std::string diffuse;
+        if (settings().count(i,false)) {
+            if (const auto paths=layers::skinTextures(&actor,false,static_cast<int>(i));
+                paths && (*paths)[0].size()<=1024 && !(*paths)[0].contains(";;"))
+                diffuse=(*paths)[0];
+        }
         for (unsigned j = 0; j < settings().count(i,false); ++j) {
             const auto p = paint(data,{i,j,false});
             rows.push_back(std::format("{};;{};;{};;{}",256+i,p.color,p.texture,p.glow));
+            if (!diffuse.empty()) rows.back().append(";;").append(diffuse);
         }
         sendMenu(names[i],std::move(rows));
     }
@@ -198,6 +207,9 @@ bool change(RE::Actor& actor, std::string_view event, std::string_view text, flo
         auto p = paint(data,slot);
         if (event == "RSM_OverlayTextureChange") {
             std::scoped_lock lock(paintMutex);
+            // A catalog-only paint may not have arrived via the ordinary
+            // menu callback. Remember its extra channels for Cancel/removal.
+            if (text.contains('|') && !paints.registerRow(slot.region,std::string("API;;").append(text))) return;
             changed = paints.select(data,slot,text);
             return;
         } else {

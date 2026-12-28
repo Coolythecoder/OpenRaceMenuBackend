@@ -20,6 +20,22 @@ public:
 private: REX::W32::CRITICAL_SECTION& section_;
 };
 
+// Skyrim VR ends NiSkinInstance at 0x68. It has no per-skin critical
+// section at 0x60. Use the renderer section for all partition access on VR,
+// including the cached-mesh check that holds no other lock. This is a recursive
+// Win32 section. outsideSceneLocks releases and reacquires both entries.
+inline auto& skinSection([[maybe_unused]] RE::NiSkinInstance& skin)
+{
+#ifdef ORM_SKYRIM_VR
+    static_assert(sizeof(RE::NiSkinInstance)==0x68);
+    auto* renderer=RE::BSGraphics::Renderer::GetSingleton();
+    if (!renderer) throw obm::Error("Renderer unavailable for VR skin update");
+    return renderer->GetLock();
+#else
+    return skin.lock;
+#endif
+}
+
 using Indices = std::vector<std::uint16_t>;
 using DrawCache = obm::TopologyCache<REX::W32::ID3D11Buffer>;
 obm::PartitionStreams streamOf(const RE::NiSkinPartition& part, bool dynamic);

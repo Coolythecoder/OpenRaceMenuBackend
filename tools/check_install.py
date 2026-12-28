@@ -32,6 +32,7 @@ FRONTEND = ("Interface/racesex_menu.swf", "Interface/openrm/openrm.ini") + tuple
     ("chinese", "czech", "english", "french", "german", "italian", "japanese", "polish", "russian", "spanish"))
 # SHA256 of the ten concatenated binary SHA256 digests in lower-case path order.
 MOVIES_101 = "36873a0e7f75d669c462ba025cdfbc8da3968667f889ecb874ff1320a3c2d5be"
+MOVIES_BACKEND = "a6af08b180d48cfccd972e226ab384e31735fe3b3330e6e467fb015df3dd219e"
 MOVIE_LIMIT = 16 * 1024 * 1024
 
 
@@ -70,6 +71,8 @@ def menu_files(report, root, compare):
             movies.update(digest(stream))
     if movies.hexdigest() == MOVIES_101:
         report.notes.append("All ten loose OpenRaceMenu 1.0.1 SWFs match. Settings and translations are present.")
+    elif movies.hexdigest() == MOVIES_BACKEND:
+        report.notes.append("All ten OpenRaceMenu backend UI files match, including the catalog picker.")
     else:
         report.notes.append("Loose interface files are present. The SWFs differ from OpenRaceMenu 1.0.1. "
                             "Use --frontend with the original ZIP to identify overrides.")
@@ -631,7 +634,7 @@ def check_frontend(report, root, package):
             hashes[key] = digest(reference)
         if key.endswith(".swf"):
             movies.update(hashes[key])
-    trusted = movies.hexdigest() == MOVIES_101
+    trusted = movies.hexdigest() in (MOVIES_101, MOVIES_BACKEND)
     matched = translations = 0
     for key, entry in sorted(entries.items()):
         movie = key.endswith(".swf")

@@ -25,19 +25,24 @@ game meshes, textures, presets, SKSE or Address Library files are distributed.
   by Aietos and contributors, GPL-3.0. Its `include/SKEE.h` is reproduced in
   `tests/interop/OBody530.h` for a cross-interface consumer test.
 - [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/tree/04649d66252c3ba0668a1fd8fb9c232b0f6a1247),
-  by Wuerfelhusten and contributors. The native DLL is compiled from this pin
+  by Wuerfelhusten and contributors. Development builds use the
+  [frontend fork](https://github.com/Coolythecoder/open-racemenu/tree/d6396d52a623b135139c59d3888bc44a52718eeb)
   with the appearance client replaced by `src/companion/Appearance.cpp`.
   The build generates local copies of selected preview sources and routes
   their queued scene work through the game-thread scheduler. The pinned
   checkout remains unchanged. The plugin tests use its preset parser.
   The 1.5.97 build maps stream, message and texture functions to SE IDs
   and excludes the independent preset actor. See `src/companion/LegacyFrontend.cmake`.
-  Both builds use `include/orm/RuntimeTarget.h` for loader checks.
-  It retains OpenRaceMenu's preview renderer derived from the GPLv3 SKEE
+  All builds use `include/orm/RuntimeTarget.h` for loader checks.
+  The fork retains OpenRaceMenu's preview renderer derived from the GPLv3 SKEE
   renderer and uses [nifly](https://github.com/ousnius/nifly/tree/cca0a770094bb962fb28ea1fec5ea903e68fda8e)
   with half and Miniball. The backend uses OpenRaceMenu's external texture
   helpers to display the sculpt view and links nifly for NIF import and
   export. The upstream notices accompany the DLL.
+- VR builds use the [Valve OpenVR SDK](https://github.com/ValveSoftware/openvr/tree/60eb187801956ad277f1cae6680e3a410ee0873b)
+  selected by CommonLib. The package includes Valve's license under `OpenVR`.
+  The [reference captures](https://github.com/outtamercy/SSE-and-VR-exe-dump/tree/81c501ea383d477b54057809a12c7c5a4db1df36)
+  by outtamercy provided menu layout evidence. No captured data is bundled.
 - [Caprica 0.3.0](https://github.com/Orvid/Caprica/releases/tag/v0.3.0) is a
   build tool. Papyrus code and compile-only import declarations in this
   project are original. The compiler is excluded from the mod.

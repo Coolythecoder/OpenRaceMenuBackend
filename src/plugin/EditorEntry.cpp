@@ -4,6 +4,7 @@
 #include "GameQueue.h"
 #include "FaceRuntime.h"
 #include "MenuEvents.h"
+#include "PlayerTints.h"
 #include "Presets.h"
 #include "State.h"
 #include "orm/EditorEntry.h"
@@ -67,7 +68,7 @@ std::optional<Face> read(RE::PlayerCharacter& player)
         out.parts[type]=seen[type] || part->IsDynamicForm() ? 0 : part->GetFormID();
         seen[type]=true;
     }
-    const auto& runtime=player.GetPlayerRuntimeData();
+    const auto& runtime=playerTints(player);
     const auto& masks=runtime.tintMasks;
     if (masks.size()<=128) {
         out.masks.reserve(masks.size());

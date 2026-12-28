@@ -1,5 +1,15 @@
 # Implementation progress
 
+## Development after 1.2.4
+
+The [frontend fork](https://github.com/Coolythecoder/open-racemenu/commit/d6396d52a623b135139c59d3888bc44a52718eeb)
+provides the companion and a UI-only target. Its picker reads the native paint catalog
+and displays the attached skin path. An offline picker replay retained 1,302 registrations
+from eight local scripts. Asset availability and rendering require separate checks.
+
+The [VR target](VR.md) uses its own loader gate, address checks, player tint
+layout, renderer locking and menu hooks. The headset session is outstanding.
+
 This is the engineering log for the comparison against [SKEE at cf9f411](https://github.com/expired6978/SKSE64Plugins/tree/cf9f41119c9c9759072d1521f80b063c96c496d9/skee64) and [OpenRaceMenu at 04649d6](https://github.com/Wuerfelhusten/open-racemenu/tree/04649d66252c3ba0668a1fd8fb9c232b0f6a1247).
 [Parity matrix](PARITY_MATRIX.md) tracks contracts. [Known issues](KNOWN_ISSUES.md) records limits. [Runtime tests](RUNTIME_TESTS.md) describes manual verification.
 

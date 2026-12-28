@@ -327,7 +327,7 @@ private:
         // Keep publication and all CPU/GPU access on the SKSE game task thread,
         // under the renderer lock followed by the skin-instance lock.
         CriticalLock rendererLock(renderer->GetLock());
-        CriticalLock skinLock(skin->lock);
+        CriticalLock skinLock(skinSection(*skin));
         auto original=skin->skinPartition;
         auto& records=meshes_[id];auto it=records.find(geometry);
         if(it!=records.end()) {
@@ -636,7 +636,7 @@ private:
                     }
                     if (!prior && !match.active) {++report.noActiveMorphs;continue;}
                     if (prior && prior->revision==snapshot.revision && prior->triPath==path) {
-                        CriticalLock guard(prior->skin->lock);
+                        CriticalLock guard(skinSection(*prior->skin));
                         if (geometry->GetGeometryRuntimeData().skinInstance==prior->skin &&
                             prior->skin->skinPartition==prior->published) {++report.supported;continue;}
                     }
@@ -914,7 +914,7 @@ void blendAttachment(RE::BSGeometry& low,RE::BSGeometry& originalHigh,RE::BSGeom
         const void* dynamic;
     };
     const auto source=[&] {
-        CriticalLock lowLock(a->lock);
+        CriticalLock lowLock(skinSection(*a));
         const auto part=a->skinPartition;
         if (!part) throw obm::Error("Missing low weight partition");
         const auto format=streamOf(*part,low.AsDynamicTriShape()!=nullptr).format;
@@ -923,7 +923,7 @@ void blendAttachment(RE::BSGeometry& low,RE::BSGeometry& originalHigh,RE::BSGeom
         return Input{format,std::move(bytes),readTopology(*part),positions.address};
     }();
 
-    CriticalLock highLock(b->lock);
+    CriticalLock highLock(skinSection(*b));
     const auto part=b->skinPartition;
     if (!part) throw obm::Error("Missing high weight partition");
     const auto streams=streamOf(*part,high.AsDynamicTriShape()!=nullptr);

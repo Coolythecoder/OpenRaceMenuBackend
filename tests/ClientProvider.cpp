@@ -5,6 +5,7 @@
 #include "orm/PaintLibrary.h"
 #include "interop/ServicesWire.h"
 #include "../src/plugin/DirectAPI.h"
+#include <array>
 
 extern "C" __declspec(dllimport) bool bodyExchange(std::uint32_t,void*,std::uint32_t);
 extern "C" __declspec(dllimport) ServicesTrace* servicesProbe(InterfaceExchangeMessage*);
@@ -26,6 +27,8 @@ extern "C" __declspec(dllexport) ServicesTrace* publishForTest()
     }
     static orm::paints::Library catalog([](std::uint32_t) {return true;});
     if (!catalog.tint(0x1234,1,3,10,"Masks/Eyeliner.dds")) return nullptr;
+    const std::array<std::string_view,1> bodyPaint{"Ink;;Body/Ink.dds|Body/Ink_n.dds"};
+    if (catalog.record(0x4567,0,bodyPaint,0)!=1) return nullptr;
     services.provide("ORM_PaintCatalog",catalog);
     orm::plugin::publishDirect(services);
     return trace;

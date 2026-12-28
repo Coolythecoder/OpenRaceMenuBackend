@@ -221,7 +221,7 @@ void FaceLighting::update(RE::Actor& actor, RE::BSGeometry& shape, bool restore)
     auto* renderer=RE::BSGraphics::Renderer::GetSingleton();
     if (!renderer || !skin || !ownedGeometry(actor,shape,*skin)) return;
     CriticalLock renderLock(renderer->GetLock());
-    CriticalLock skinLock(skin->lock);
+    CriticalLock skinLock(skinSection(*skin));
     auto current=skin->skinPartition;
     if (!current) return;
     const auto streams=streamOf(*current,shape.AsDynamicTriShape()!=nullptr);

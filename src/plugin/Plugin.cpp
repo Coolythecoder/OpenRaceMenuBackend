@@ -153,9 +153,11 @@ SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* skse)
     SKSE::log::info("Configuration files base {}, custom {}, backend {}. Early registration {}",
         cfg.loaded[0],cfg.loaded[1],cfg.loaded[2],cfg.earlyRegistration);
     for (const auto& warning : cfg.warnings) SKSE::log::warn("INI: {}",warning);
+    // Never publish the console callback if SKSE is about to unload us.
+    if (!messaging->RegisterListener(onMessage)) return false;
     if (cfg.earlyRegistration) {
         if (startupProvider()!=orm::bridge::Provider::conflict) registerInterfaces();
         else awaitingBridge=true;
     }
-    return messaging->RegisterListener(onMessage);
+    return true;
 }

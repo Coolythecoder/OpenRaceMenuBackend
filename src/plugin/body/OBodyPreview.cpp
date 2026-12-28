@@ -8,6 +8,19 @@
 #include <utility>
 
 namespace orm::plugin::body {
+#ifdef ORM_SKYRIM_VR
+// Desktop OBody's free-camera workaround reveals a hidden third-person
+// root and changes its fade. A tracked VR body must stay under its owner's
+// control. BodyMorph requests and regular actor refreshes run in Engine.cpp.
+void installPreviewFrames() noexcept
+{
+    SKSE::log::info("VR keeps headset and player visibility control during body previews");
+}
+void previewCamera(const SKSE::CameraEvent&) noexcept {}
+void previewSnapshot(RE::TESObjectREFR*) noexcept {}
+void resetPreview() noexcept {}
+void previewFrame() noexcept {}
+#else
 namespace {
 using namespace orm::obody;
 
@@ -174,4 +187,5 @@ void previewFrame() noexcept
         observer.reveals = observer.fades = 0;
     }
 }
+#endif
 }  // namespace orm::plugin::body

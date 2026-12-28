@@ -1,4 +1,5 @@
 #include "Presets.h"
+#include "PlayerTints.h"
 #include "State.h"
 #include "orm/Skeleton.h"
 #include "body/Body.h"
@@ -77,7 +78,7 @@ void captureFace(Preset& preset, RE::TESNPC& npc)
 void captureTints(Preset& preset, RE::PlayerCharacter& player)
 {
     // The preset index addresses the base mask array, not a per-type slot.
-    const auto& masks = player.GetPlayerRuntimeData().tintMasks;
+    const auto& masks = playerTints(player).tintMasks;
     for (std::uint32_t i = 0; i < masks.size(); ++i) {
         const auto* mask = masks[i];
         if (!mask) {

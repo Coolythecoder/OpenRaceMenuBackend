@@ -11,7 +11,8 @@ const [, , , checker, fixture] = process.argv;
 const menu = source('Menu.as', 'c894daa8458ef4fcd3dbe5c5ebea27e1c6697eb502e548831ae4e4fe9384c0b9');
 const presets = source('Presets.as', '1b0ff746c6d90c0bc85f910c11d763d139dda4c63505d0e6bcdfecc5ead2cf44');
 const sculpt = source('Sculpt.as', '44380b6870e74d034bc5648f10e0d115a4cf16681212c73eb9b49336960d853f');
-const colors = source('Colors.as', '3d3bf351965535021fa6108d62be8cbaaaa6f7464512bd78a8b59f1262c0d8bd');
+const colors = source('Colors.as', 'd969d63ba92cae975c22fd2ce66c16fc3ef64eaee73dfc32ae02b584947f83ac');
+const details = source('Details.as', 'f581478a2933b2dcf5174a19ef43324a59d1829eaece92308530a881dc1203c9');
 const dyes = source('Dyes.as', 'c510ce0277480e84a8a026f2ab0810c829d376624c0bd4a21ecddb6873961b7e');
 const layout = source('../../Common/openrm/Layout.as', 'f378ba845c1634ae50a8dce67f506648f6b6d08e985afe0fd73770b8771c8207');
 const methods = (text, ...names) => names.map(name => extract(text, name)).join('\n')+'\n';
@@ -31,6 +32,47 @@ function native(method, args) {
     return result.stdout;
 }
 try {
+    // Use the fork's real picker methods. Native tint ordinals must stay
+    // independent of extra texture choices, including on race changes.
+    const picker = vm.runInNewContext(methods(colors,'textureChoices','browseTextures','applyTexture','addTints','tintAction')+
+        methods(details,'openTextures','applyPart','folder','masks')+
+        '({textureChoices,browseTextures,applyTexture,addTints,tintAction,openTextures,applyPart,folder,masks})',
+        {openracemenu:{Widgets:{plain:String},Model:{numeric:x=>Number.isFinite(Number(x))}}});
+    const calls=[];
+    const api={TintMasks:()=>['a.dds','b.dds']};
+    const game={api:{plugins:{OpenRaceMenuPreviews:api}},event:(...args)=>calls.push(args)};
+    const editor={model:{generation:5},modal:{},endSliderDrag(){},flush(){},closeDialog(){},
+        presets:{tintsReceived(){}},notice:(...args)=>calls.push(args)};
+    const stock=[{name:'Original',path:'Body/Stock.dds'}];
+    const tintSlot={type:256,index:0,texture:'Body/Stock.dds',name:'Body 1'};
+    const pal=editor.colors={...picker,bridge:game,menu:editor,currentTint:tintSlot,groups:{},textures:{256:stock},
+        editable:()=>true,findTint:()=>tintSlot,maskType:()=>3};
+    const browser=editor.detailBrowser={...picker,bridge:game,menu:editor,load(){}};
+    assert.equal(pal.textureChoices(256),stock);
+    api.CatalogPaints=()=>undefined;
+    assert.equal(pal.textureChoices(256),stock);
+    api.CatalogPaints=kind=>kind===256?['Dup;;body\\stock.dds','Ink;;Body/Ink.dds|Body/Ink_n.dds',
+        'Dup2;;BODY/INK.dds','Bad','Name;;',';;Bad.dds']:['Liner;;Masks/F.dds'];
+    pal.browseTextures();
+    assert.equal(stock.length,1);
+    assert.equal(browser.items.length,2);
+    assert.equal(browser.items[1].cache.path,'Body/Ink.dds');
+    assert(browser.applyPart(1,false));
+    assert.equal(tintSlot.texture,'Body/Ink.dds');
+    assert(browser.applyPart(browser.original,true));
+    assert.deepEqual(calls,[['RSM_OverlayTextureChange','Body/Ink.dds|Body/Ink_n.dds',256000],
+        ['RSM_OverlayTextureChange','Body/Stock.dds',256000]]);
+    editor.model.generation++;
+    assert.equal(browser.applyPart(1,false),false);
+    assert.equal(pal.textureChoices(3)[0].path,'Masks/F.dds');
+    api.CatalogPaints=()=>['Liner;;Masks/M.dds','Invalid;;A.dds|B.dds'];
+    assert.deepEqual(Array.from(pal.textureChoices(3),row=>row.path),['Masks/M.dds']);
+    assert.deepEqual(browser.masks({max:0}),['a.dds']);
+    pal.addTints('body',['256;;42;;Body/Ink.dds;;0;;Skin/Base.dds']);
+    pal.currentTint=pal.groups.body[0];
+    pal.tintAction({action:'skin'});
+    assert.deepEqual(calls.at(-1),['Base skin texture','Skin/Base.dds']);
+    assert.equal(pal.currentTint.texture,'Body/Ink.dds');
     fs.mkdirSync(folder, {recursive: true});
     const nif = spawnSync(fixture, ['--fixture'], {cwd: root, windowsHide: true, timeout: 10000});
     assert.equal(nif.status, 0);

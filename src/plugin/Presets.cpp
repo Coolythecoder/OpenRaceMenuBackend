@@ -3,6 +3,7 @@
 #include "State.h"
 #include "MenuEvents.h"
 #include "EditorEntry.h"
+#include "PlayerTints.h"
 #include "orm/PresetFiles.h"
 #include "orm/Characters.h"
 #include "orm/MovieNumbers.h"
@@ -87,7 +88,7 @@ std::vector<MaskEdit> prepareMasks(RE::PlayerCharacter& player, const std::vecto
     std::vector<MaskEdit> result;
     // Both arrays shift in 1.7.99+. CommonLib 7.2's GetOverlayTintMask
     // helper only accounts for 1.6.629, so use its versioned data accessor.
-    auto& runtime = player.GetPlayerRuntimeData();
+    auto& runtime = playerTints(player);
     auto& masks = runtime.tintMasks;
     auto* overlays = runtime.overlayTintMasks;
     for (const auto& tint : tints) {

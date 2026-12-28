@@ -10,7 +10,8 @@
         "CMAKE_BUILD_TYPE": "Release",
         "VCPKG_TARGET_TRIPLET": "x64-windows-static",
         "ORM_BUILD_PLUGIN": "ON",
-        "ORM_SKYRIM_1597": "OFF"
+        "ORM_SKYRIM_1597": "OFF",
+        "ORM_SKYRIM_VR": "OFF"
       }
     },
     {
@@ -18,6 +19,12 @@
       "inherits": "plugin",
       "binaryDir": "${sourceDir}/build/plugin-se",
       "cacheVariables": { "ORM_SKYRIM_1597": "ON" }
+    },
+    {
+      "name": "plugin-vr",
+      "inherits": "plugin",
+      "binaryDir": "${sourceDir}/build/plugin-vr",
+      "cacheVariables": { "ORM_SKYRIM_VR": "ON" }
     },
     {
       "name": "core-debug",
@@ -42,6 +49,7 @@
     }
   ],
   "buildPresets": [
+    { "name": "plugin-vr", "configurePreset": "plugin-vr" },
     { "name": "plugin-se", "configurePreset": "plugin-se" },
     { "name": "core-debug", "configurePreset": "core-debug" },
     { "name": "plugin-debug", "configurePreset": "plugin-debug" },
@@ -49,6 +57,7 @@
     { "name": "core", "configurePreset": "core" }
   ],
   "testPresets": [
+    { "name": "plugin-vr", "configurePreset": "plugin-vr", "output": { "outputOnFailure": true } },
     { "name": "plugin-se", "configurePreset": "plugin-se", "output": { "outputOnFailure": true } },
     { "name": "core-debug", "configurePreset": "core-debug", "output": { "outputOnFailure": true } },
     { "name": "plugin-debug", "configurePreset": "plugin-debug", "output": { "outputOnFailure": true } },
