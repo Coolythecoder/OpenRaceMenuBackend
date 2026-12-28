@@ -34,6 +34,12 @@ RE::NiColor color(std::int32_t rgb)
     return {float((c >> 16) & 255) / 255, float((c >> 8) & 255) / 255, float(c & 255) / 255};
 }
 
+RE::NiColor* allocateColor(const RE::NiColor& value = {})
+{
+    auto* slot = RE::malloc<RE::NiColor>();
+    return slot ? std::construct_at(slot, value) : nullptr;
+}
+
 std::int32_t packed(const RE::NiColor& c)
 {
     auto channel = [](float n) { return std::isfinite(n) ? static_cast<std::int32_t>(std::clamp(n,0.0F,1.0F)*255) : 0; };
@@ -383,8 +389,11 @@ RE::NiPointer<RE::NiAlphaProperty> setOverlay(Lighting& light,Material& material
     }
     const auto rgb=[](const auto& v){return RE::NiColor{v[0],v[1],v[2]};};
     if (style.ownEmit) {
-        if (!light.emissiveColor) light.emissiveColor=new RE::NiColor();
-        *light.emissiveColor=rgb(style.emissive);
+        if (!light.emissiveColor) {
+            light.emissiveColor = allocateColor();
+            if (!light.emissiveColor) return {};
+        }
+        *light.emissiveColor = rgb(style.emissive);
     }
     light.emissiveMult=style.emit;
     material.specularColor=rgb(style.specular);
@@ -572,8 +581,10 @@ bool replace(Shape& shape, RE::BSShaderProperty& property, const Properties& pro
     if (!light) return false;
     light->CopyMembers(&original);
     // CopyMembers can leave a borrowed emissive pointer on some builds.
-    if (light->emissiveColor && light->emissiveColor==original.emissiveColor)
-        light->emissiveColor=new RE::NiColor(*original.emissiveColor);
+    if (light->emissiveColor && light->emissiveColor==original.emissiveColor) {
+        light->emissiveColor=allocateColor(*original.emissiveColor);
+        if (!light->emissiveColor) return false;
+    }
     std::optional<OverlayStyle> fallback;
     if (overlay && !style) {
         fallback=defaultStyle(false);
@@ -605,8 +616,11 @@ bool replace(Shape& shape, RE::BSShaderProperty& property, const Properties& pro
         }
         if (auto* rgb = std::get_if<std::int32_t>(&p.data)) {
             if (p.key == 0) {
+                if (!light->emissiveColor) {
+                    light->emissiveColor = allocateColor();
+                    if (!light->emissiveColor) return false;
+                }
                 light->SetFlags(Flag::kOwnEmit,true);
-                if (!light->emissiveColor) light->emissiveColor = new RE::NiColor();
                 *light->emissiveColor = color(*rgb);
             } else if (p.key == 7) {
                 if (material.GetFeature() == Feature::kHairTint) static_cast<Hair&>(material).tintColor = color(*rgb);
