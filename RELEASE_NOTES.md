@@ -1,5 +1,10 @@
 # OpenRaceMenuBackend 1.2.4
 
+> [!WARNING]
+> **Do not update the OpenRaceMenu interface beyond [version 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) while using OpenRaceMenuBackend 1.2.4.**
+> The OpenRaceMenu team [announced that the next interface update will block this backend](https://www.nexusmods.com/skyrimspecialedition/mods/205760?tab=posts&comment_id=182730624).
+> Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it. I’m developing a new frontend for this backend.
+
 OpenRaceMenuBackend is an independent SKSE plugin for character creation, appearance saves and mods that use RaceMenu APIs. Use it with [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). Original RaceMenu is not required.
 
 ## What's new in 1.2.4
