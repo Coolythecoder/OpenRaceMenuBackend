@@ -766,6 +766,62 @@ static int emit(const std::string& bytes)
     return std::cout ? 0 : 50;
 }
 
+static bool eyeImport()
+{
+    using namespace orm;
+    using namespace orm::sculpt;
+    // A standalone FaceGen head with a different eye height and spacing.
+    // Each eyelid has a row of boundary contacts in the separate eye mesh.
+    Surface face,eyes;
+    face.name="Face";
+    face.host="head.tri";
+    face.primary=true;
+    eyes.name="Eyes";
+    eyes.host="eyes.tri";
+    face.morphable=eyes.morphable=true;
+    eyes.locked=true;
+    for (float side:{-1.F,1.F}) {
+        const auto start=static_cast<std::uint16_t>(face.points.size());
+        for (float x:{1.F,1.25F,1.5F,1.75F,2.F}) {
+            face.points.push_back({side*x,8,3});
+            eyes.points.push_back({side*x,8,3.001F});
+        }
+        face.points.push_back({side*1.5F,8,3.5F});
+        eyes.points.push_back({side*1.5F,8,2.5F});
+        const auto hub=static_cast<std::uint16_t>(start+5);
+        for (auto i=start;i<start+4;++i) {
+            face.triangles.push_back({i,static_cast<std::uint16_t>(i+1),hub});
+            eyes.triangles.push_back(face.triangles.back());
+        }
+    }
+    Editor editor;
+    SculptHost old;
+    old.vertices=static_cast<Index>(face.points.size());
+    old.offsets[0]={0,0,0.5F};
+    if (!editor.add(face,&old) || !editor.add(eyes)) return false;
+    head::Imported parts{{0,face},{1,eyes}};
+    for (auto& [_,part]:parts)
+        for (auto& p:part.points) {
+            p.x+=p.x<0 ? -0.25F : 0.25F;
+            p.z+=0.5F;
+        }
+    const auto attempt=[&](int a,int b) {
+        return head::applyImport(editor,parts,std::array{a,b},1);
+    };
+    if (attempt(0,-1) || attempt(-1,1) || editor.actions()!=0 || editor.pending() ||
+        editor.meshes()[0].surface.points!=face.points || editor.meshes()[1].surface.points!=eyes.points)
+        return false;
+    const auto result=attempt(0,1);
+    if (!result || result->size()!=2 || editor.meshes()[0].surface.points!=parts[0].points ||
+        editor.meshes()[1].surface.points!=parts[1].points ||
+        editor.meshes()[0].offsets().offsets.at(0).z!=1.F) return false;
+    editor.goTo(-1);
+    if (editor.meshes()[0].offsets()!=old || editor.meshes()[1].surface.points!=eyes.points) return false;
+    parts[0]=face;
+    parts[0].points[5].z+=0.75F;
+    return attempt(0,-1).has_value() && editor.meshes()[0].surface.points==parts[0].points;
+}
+
 int main(int argc,char** argv)
 try {
     using namespace orm;
@@ -975,6 +1031,7 @@ try {
         helper->morphable=true;
         if (helper->physicsHelper(true,false)) return 86;
     }
+    if (!eyeImport()) throw std::runtime_error("Standalone eye and face import");
     if (!declaredScene(pair)) throw std::runtime_error("Scene roots or detached shapes");
     if (!templateNames(sample)) throw std::runtime_error("Head template name, topology or material");
     if (!reorderedRig(sample)) throw std::runtime_error("Reordered rig or topology");

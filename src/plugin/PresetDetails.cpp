@@ -1,4 +1,6 @@
 #include "Presets.h"
+#include "Resources.h"
+#include "orm/MenuLabels.h"
 #include "orm/MovieContract.h"
 #include "orm/Sliders.h"
 
@@ -73,6 +75,16 @@ void describeMods(Params& p, const Preset& preset)
     for (const auto& [index, name] : preset.mods) {
         append(name);
     }
+    // Some exports omit light plugins from the legacy dependency tables.
+    // Report them in the browser even when we can keep the current cosmetic.
+    for (const auto& part : preset.parts) {
+        const auto key = formKey(part,preset);
+        if (!key.plugin.empty()) append(key.plugin);
+    }
+    if (!preset.headTexture.empty()) {
+        const auto key = formKey({0,0,preset.headTexture},preset);
+        if (!key.plugin.empty()) append(key.plugin);
+    }
     p.args[1].SetMember("mods", mods);
 }
 
@@ -141,7 +153,10 @@ void describePreset(Params& p, const Preset& preset,
             appendMorph(localized(morphKeys[i],morphNames[i]), preset.morphs[i], 1, i);
         }
     }
-    movie::visitExtraMorphs(preset.extra,appendMorph);
+    movie::visitExtraMorphs(preset.extra,[&](const char* name,double value,unsigned type,std::size_t index) {
+        const auto label = menu::displayLabel(name,false,translatedLabel);
+        appendMorph(label.c_str(),value,type,index);
+    });
     out.SetMember("morphs", morphs);
 }
 

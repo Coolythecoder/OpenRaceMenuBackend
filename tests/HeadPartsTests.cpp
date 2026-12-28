@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "orm/HeadParts.h"
+#include "orm/PresetParts.h"
 #include "orm/Sliders.h"
 #include <iostream>
 
@@ -119,6 +120,38 @@ void replacement()
     reject([&]{(void)planHeadParts<Part>(many,defaults,{},true,true);});
     check(current[6]==&scar && current[9]==&beard,"Original fixture mutated");
 }
+void missingCosmetics()
+{
+    // Typical imported JSON: an optional eye plugin is missing and the
+    // saved slot number does not describe the type. Use resolved types.
+    auto preset=orm::parsePreset(R"({
+        "version":{"signature":1163086675,"formatVersion":3},
+        "headParts":[{"type":0,"formIdentifier":"Head.esm|000806"},
+                     {"type":1,"formIdentifier":"Eyes.esp|00080A"}]
+    })");
+    Part head(1),otherHead(1),eyes(2),defaultEyes(2),beard(4);
+    const auto host=[](Part& part){return part.type.underlying()==1 ? "Meshes\\Head\\Face.tri" : "Eyes.tri";};
+    const auto replace=[&](const List& available,PresetUse policy=PresetUse::browser,bool texture=false) {
+        return replaceWholeHead<Part>(preset,available,texture,policy,host);
+    };
+    check(replace({&head,&eyes},PresetUse::strict),"Complete native preset lost full head replacement");
+    reject([&]{(void)replace({&head},PresetUse::strict);});
+    reject([&]{(void)replace({&eyes});});
+    reject([&]{(void)replace({});});
+    reject([&]{(void)replace({&head,&otherHead},PresetUse::browser,true);});
+    reject([&]{(void)replace({&head,&eyes},PresetUse::strict,true);});
+    check(replace({&head,&eyes},PresetUse::browser,true),"Unavailable texture changed a complete part list");
+    const List current{&otherHead,&eyes,&beard},defaults{&otherHead,&defaultEyes};
+    const auto plan=planHeadParts<Part>(current,defaults,List{&head},replace({&head}),true);
+    check(plan.retained==current && plan.changes==List{&head},
+          "Missing optional eyes pruned current parts or installed defaults");
+    preset.extra.sculpt["head/face.tri"].offsets[3]={1,0,0};
+    check(!replace({&head}),"Known face-only Sculpt host prevented a partial cosmetic load");
+    preset.extra.sculpt["Eyes.tri"].offsets[0]={0,1,0};
+    reject([&]{(void)replace({&head});});
+    check(replace({&head,&eyes}),"Complete preset rejected its own Sculpt hosts");
+}
+
 void permissions()
 {
     for (unsigned i=0;i<32;++i) {
@@ -133,6 +166,7 @@ int main()
 try {
     activeParts();
     replacement();
+    missingCosmetics();
     permissions();
     return 0;
 } catch (const std::exception& e) {

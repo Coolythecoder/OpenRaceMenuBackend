@@ -2,6 +2,7 @@
 
 #include "orm/Sculpt.h"
 
+#include <expected>
 #include <functional>
 #include <map>
 
@@ -26,7 +27,9 @@ std::vector<sculpt::Surface> read(std::string_view nif);
 using Imported = std::map<sculpt::Index,sculpt::Surface>;
 Imported readImport(std::string_view nif);
 bool compatible(const sculpt::Surface& target,const sculpt::Surface& incoming);
-std::optional<std::vector<sculpt::Action>> applyImport(sculpt::Editor&,const Imported&,std::span<const int> selection);
+enum class ImportError { incompatible, splitEyes };
+std::expected<std::vector<sculpt::Action>,ImportError> applyImport(sculpt::Editor&,const Imported&,
+    std::span<const int> selection,std::optional<sculpt::Index> eyes={});
 // Bind one unambiguous model shape to the live character's neutral FaceGen
 // coordinates. The engine owns neither the triangles nor the UVs used here.
 std::optional<sculpt::Surface> capture(std::string_view nif,std::string_view name,

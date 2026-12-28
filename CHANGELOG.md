@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Allocate emissive colors on Skyrim's heap and detach a borrowed color before allocation can fail. Check the SKSE Menu Framework version before registering OBody's optional after-render callback. Thanks to [kezc7](https://github.com/kezc7) for [report and patch #1](https://github.com/Coolythecoder/OpenRaceMenuBackend/pull/1) and [#2](https://github.com/Coolythecoder/OpenRaceMenuBackend/pull/2).
+- Recover missing sliders, categories and paints when an add-on starts late. Load available translations for pluginless menus and keep unknown labels readable without changing their callbacks or texture paths.
+- Let the editor preserve existing cosmetics when an absent plugin would otherwise prevent a preset from loading. Keep strict checks for the primary face, incompatible parts and Sculpt dependencies.
+- Cancel one-sided NIF imports that would separate both eyelids from the eyes. No matching preset file is required to import compatible geometry.
+
 ## 1.1.0
 
 - Combined both Skyrim builds into one FOMOD for Mod Organizer 2 and Vortex. Choose the version of `SkyrimSE.exe` to install the matching three DLLs. The optional masters checkbox adds both compatibility ESPs and their SEQ files. It starts unchecked.

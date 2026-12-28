@@ -196,6 +196,18 @@ void npcSwitch()
 
 int main()
 try {
+    using namespace orm::obody;
+    const auto unused = []() -> float { throw std::logic_error("queried fallback despite explicit API"); };
+    check(compatibleMenuEvents([] { return 1U; }, unused), "known menu event API");
+    check(!compatibleMenuEvents([] { return 2U; }, unused), "reject incompatible API");
+    check(!compatibleMenuEvents([] { return 0U; }, [] { return 3.5F; }), "no fallback for API zero");
+    check(!compatibleMenuEvents(nullptr, nullptr), "missing version exports");
+    check(compatibleMenuEvents(nullptr, [] { return 3.F; }), "oldest supported legacy build");
+    check(compatibleMenuEvents(nullptr, [] { return 3.24F; }), "supported legacy build");
+    check(!compatibleMenuEvents(nullptr, [] { return 2.99F; }), "unsupported old build");
+    check(!compatibleMenuEvents(nullptr, [] { return 4.F; }), "unsupported new build");
+    check(!compatibleMenuEvents(nullptr, [] { return std::numeric_limits<float>::quiet_NaN(); }), "NaN build");
+    check(!compatibleMenuEvents(nullptr, [] { return std::numeric_limits<float>::infinity(); }), "infinite build");
     preview(true);
     preview(false);
     rebuilt();

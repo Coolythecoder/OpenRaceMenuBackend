@@ -16,6 +16,7 @@ struct HeadMesh {
 
 void loadFaceAssets();
 void beginFaceSession();
+std::string sculptHostName(RE::BGSHeadPart& part);
 std::vector<HeadMesh> headMeshes(RE::Actor& actor);
 enum class FacePass { normal, opening, retry, loaded, verify };
 // During editor entry or retry, false means a contributing part is missing.

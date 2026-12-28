@@ -233,7 +233,7 @@ void PresetSession::read(Params& p, RE::RaceSexMenu&)
     auto preset = p.args[2].GetBool() ? parsePreset(*bytes) : parseLegacyPreset(*bytes);
     const auto source=presetOwner();
     const auto target = selectedTarget(p, path);
-    const auto forms = resolveAppearance(preset, target);
+    const auto forms = resolveAppearance(preset, target, face::PresetUse::browser);
     describePreset(p, preset, forms.parts, false);
     if (source!=presetOwner()) throw std::runtime_error("Player changed during preset preview");
     pending = Pending{path, std::move(preset), p.args[2].GetBool(), source, target ? target->race->GetFormID() : 0,
@@ -269,7 +269,7 @@ void PresetSession::load(Params& p, RE::RaceSexMenu& menu)
         throw std::runtime_error("Player context changed while applying preset");
     }
     auto& preset = request->preset;
-    const auto forms = resolveAppearance(preset, current);
+    const auto forms = resolveAppearance(preset, current, face::PresetUse::browser);
     // Resolve and bound the material merge before making any change to the
     // live actor. Isolated previews never borrow the player's registrations.
     auto look=characters::select(snapshot(subject(*player.actor)),preset.extra,

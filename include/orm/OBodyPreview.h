@@ -1,9 +1,24 @@
 #pragma once
 
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <optional>
 
 namespace orm::obody {
+using MenuAPIVersion = std::uint32_t (*)();
+using MenuVersion = float (*)();
+
+// RegisterEventPriority and kAfterRender are part of API 1. Early 3.x
+// versions only exported a float. Never override an explicit API mismatch.
+inline bool compatibleMenuEvents(MenuAPIVersion api, MenuVersion legacy)
+{
+    if (api) return api() == 1;
+    if (!legacy) return false;
+    const auto version = legacy();
+    return std::isfinite(version) && version >= 3.f && version < 4.f;
+}
+
 enum class View { first, free, other };
 enum class Action { none, reveal, restore };
 

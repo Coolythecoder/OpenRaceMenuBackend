@@ -22,6 +22,7 @@ Function SaveCharacterPreset(Actor akSource, String characterName) Global Native
 
 ; Preserve the full texture set while the browser previews its diffuse layer.
 String[] Function ORMPaintRows(Int region, String[] rows) Global Native
+String[] Function ORMMenuLabels(String[] rows, Bool categories) Global Native
 Function ORMRecoverQuest(Bool customHair, Int color, Int[] tintTypes, Int[] tintColors, String[] tintTextures) Global Native
 Function ORMMenuAction(String action, String text = "", Float value = 0.0) Global Native
 

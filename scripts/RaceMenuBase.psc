@@ -35,6 +35,9 @@ Int paintRegion
 String[] _categories
 Int categoryCount
 Bool collecting
+Bool ormStartupBound
+Bool ormSentInitialRows
+Int ormCaughtGeneration
 
 Int Function GetScriptVersionRelease() Global
     Return 7
@@ -43,14 +46,32 @@ EndFunction
 Event OnInit()
     Reinitialize()
     OnInitialized()
-    OnStartup()
-    OnReloadSettings(_playerActor, _playerActorBase)
+    ORMStartAddon()
 EndEvent
 
 Function BindMenu()
     Reinitialize()
+    ORMStartAddon()
+EndFunction
+
+Function ORMStartAddon()
+    ; Reinitialize already bound the quest, even for a child that skips Parent.OnStartup.
+    ormStartupBound = True
     OnStartup()
+    ormStartupBound = False
     OnReloadSettings(_playerActor, _playerActorBase)
+    ; A quest can bind after the movie has sent its one initialization event.
+    ; Only catch up on a completed slider generation. Missing movie fields
+    ; leave other frontends on the ordinary mod event path.
+    If eventPrefix == "RSM" && _targetMenu == RACESEX_MENU && UI.IsMenuOpen(_targetMenu)
+        Int announced = UI.GetInt(_targetMenu, "_root.OpenRaceMenu.announcedSliders")
+        If announced > 0 && announced == UI.GetInt(_targetMenu, "_root.OpenRaceMenu.model.generation")
+            If !building && !ormSentInitialRows && _targetActor && _targetActorBase
+                ormCaughtGeneration = announced
+                BuildRows()
+            EndIf
+        EndIf
+    EndIf
 EndFunction
 
 Function Reinitialize()
@@ -110,6 +131,8 @@ Function ResetBuffers()
     paintCount = 0
     count = 0
     prepared = False
+    ormSentInitialRows = False
+    ormCaughtGeneration = 0
     repeatRequest = False
     building = False
     collecting = False
@@ -205,11 +228,33 @@ Event OnMenuCategoriesInitialized(String eventName, String strArg, Float numArg,
     RequestData(64)
 EndEvent
 
+Bool Function ORMCaughtUp(String eventName)
+    ; The matching movie event may still be waiting in the Papyrus queue.
+    If ormCaughtGeneration > 0 && (eventName == "RSM_Initialized" || eventName == "RSM_Reinitialized")
+        If UI.GetInt(_targetMenu, "_root.OpenRaceMenu.announcedSliders") == ormCaughtGeneration
+            Return True
+        EndIf
+        ormCaughtGeneration = 0
+    EndIf
+    Return False
+EndFunction
+
 Event OnMenuInitialized(String eventName, String strArg, Float numArg, Form formArg)
-    BuildRows()
+    If !ORMCaughtUp(eventName)
+        BuildRows()
+    EndIf
 EndEvent
 
 Event OnMenuReinitialized(String eventName, String strArg, Float numArg, Form formArg)
+    If ORMCaughtUp(eventName)
+        Return
+    EndIf
+    ; A quest registered after the initial movie event still needs its paint
+    ; lists and categories. Later generations only replace the slider rows.
+    If eventName == "RSM_Reinitialized" && !building && !ormSentInitialRows
+        BuildRows()
+        Return
+    EndIf
     OnResetMenu(_targetActor, _targetActorBase)
     If building
         repeatRequest = True
@@ -244,6 +289,9 @@ Function BuildRows()
         RequestData(31)
         OnInitializeMenu(_targetActor, _targetActorBase)
         RequestData(32)
+        If _targetActor && _targetActorBase && UI.IsMenuOpen(_targetMenu)
+            ormSentInitialRows = True
+        EndIf
     EndWhile
     building = False
 EndFunction
@@ -285,7 +333,9 @@ EndEvent
 Function AddCategory(String keyName, String name, Int priority = 0)
     String row = keyName + ";;" + name + ";;" + priority
     If !collecting
-        UI.InvokeString(_targetMenu, _targetRoot + "RSM_AddCategories", row)
+        String[] single = New String[1]
+        single[0] = row
+        AddCategories(single)
         Return
     EndIf
     If !_categories
@@ -301,13 +351,13 @@ EndFunction
 
 Function AddCategories(String[] categories)
     If categories && UI.IsMenuOpen(_targetMenu)
-        UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddCategories", categories)
+        UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddCategories", CharGen.ORMMenuLabels(categories, True))
     EndIf
 EndFunction
 
 Function AddSliders(String[] sliders)
     If sliders && UI.IsMenuOpen(_targetMenu)
-        UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddSliders", sliders)
+        UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddSliders", CharGen.ORMMenuLabels(sliders, False))
     EndIf
 EndFunction
 
@@ -340,7 +390,9 @@ Function QueueRow(String row)
         Return
     EndIf
     If !building
-        UI.InvokeString(_targetMenu, _targetRoot + "RSM_AddSliders", row)
+        String[] single = New String[1]
+        single[0] = row
+        AddSliders(single)
         Return
     EndIf
     If !pending
@@ -403,7 +455,7 @@ Function SendPaints(Int region, String[] rows)
         Return
     EndIf
     If region == 4
-        UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddWarpaints", rows)
+        UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddWarpaints", CharGen.ORMMenuLabels(rows, False))
         Return
     EndIf
     String[] visible = CharGen.ORMPaintRows(region, rows)
@@ -504,6 +556,10 @@ EndEvent
 
 ; Extension points implemented by third-party child quests.
 Event OnStartup()
+    ; Legacy child quests also call Parent.OnStartup independently of OnInit.
+    If !ormStartupBound
+        Reinitialize()
+    EndIf
 EndEvent
 Event OnCategoryRequest()
 EndEvent

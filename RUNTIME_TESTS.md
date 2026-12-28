@@ -2,18 +2,37 @@
 
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
+## 1.2 compatibility fixes
+
+**Offline results.** A simulated late menu registration with real compiled add-on scripts reproduced missing rows on 1.1. With the new scripts, normal and late startup delivered identical rows for two paint packs (144 and 343), HIMBO (126 sliders) and two CBBE variants (138 and 160). These tests simulate the game services. They cannot establish what caused the individual player reports.
+
+All 86 local Eldergleam presets parsed. Of those, 28 named eye plugins absent from the active profile. Tests cover preserving current cosmetics, rejecting a missing primary face and rejecting unresolved Sculpt dependencies. Six local NPC heads imported without a matching preset in an off-screen geometry test. Selecting the paired face and eyes reproduced every imported vertex. Five face-only imports would have split the eyelid contacts and were rejected. One aligned face-only import remained available.
+
+Both 1.2 Release builds also repeated the [off-screen Sculpt checks](#off-screen-results) on 28 December 2026. All 120 strokes changed the rendered image and Undo restored all vertices and pixels. The female High Poly Head still used the fallback for 16 vertex changes per build. This brush test is separate from the NIF import checks.
+
+**In-game checks pending for 1.2.** Use a disposable character on both runtime families and install the updated scripts with the DLLs.
+
+1. Open the editor immediately after loading a save. Check a translated and an untranslated slider, the expected body slider and paint counts, then change sex or race and reopen. Check for missing or duplicate rows.
+2. Select a preset with a missing cosmetic dependency and a valid face. Check the dependency list, the retained part and the remaining preset changes. A missing primary face or required Sculpt host must stop the load before the character changes.
+3. Import a compatible NIF without a matching preset. Check the face and eyes together, then Undo. Try a face-only import with visibly displaced sockets. Expect a warning and no edits. Repeat with the affected contacts masked.
+4. Apply and remove an emissive overlay, change outfits and reload a fresh save. Check OBody preview with and without a supported SKSE Menu Framework. Unsupported versions should use input updates only.
+
 ## 1.1 installer
 
 **Offline installation checks passed.** The FOMOD XML passed the version 5 schema bundled with Vortex. In temporary Data folders, each runtime matched all 43 standalone files. With the compatibility option selected, each matched all 49 files. The installation checker rejected mixed DLLs in all four cases. These checks simulate the file choices without running either manager's installation wizard.
 
 Both 1.1.0 Release builds passed the off-screen Sculpt retest on 27 December 2026. Across the five [head meshes](#off-screen-results), all 120 strokes changed the preview and Undo restored every vertex and pixel. The female High Poly Head still used the fallback for 16 vertex changes per build. The KS Hairdos SMP comparison went from 517,387 differing pixels to zero on each build. Both renderers also passed 512 create, draw and release cycles each.
 
-**In-game checks pending for 1.1.0.** Repeat these steps in MO2 and Vortex for Skyrim 1.5.97 and a supported newer runtime. Use fresh test profiles to avoid carrying over files from another choice.
+**In-game checks on 27 December 2026.** On 1.5.97 in Eldergleam NG, all three bundled DLLs loaded, Sculpt accepted three mirrored actions and a restart restored all 275 saved offsets. All 275 live vertices matched when loading closed. Ten seconds later 206 matched exactly, 69 differed and none had reverted to neutral. The tester confirmed the appearance. On 1.7.104 in Vortex the tester confirmed the editor worked and the log recorded four mirrored actions. Vortex supplied the upstream interface companion alongside the 1.1 backend and bridge. That session did not test the bundled modern companion.
 
-1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.1-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
+### Repeating the installer checks on 1.2
+
+Use fresh test profiles to avoid carrying over files from another choice.
+
+1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
 2. Leave the compatibility masters unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
 3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Compare each install with the corresponding standalone build and optional masters package.
-4. Start via SKSE, confirm `OpenRaceMenuBackend v1-1-0-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
+4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-0-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
 
 ## 1.0.2 SMP hair and Mod Organizer
 

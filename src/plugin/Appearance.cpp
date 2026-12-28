@@ -1,6 +1,6 @@
 #include "Appearance.h"
 #include "Configuration.h"
-#include "orm/HeadParts.h"
+#include "FaceRuntime.h"
 #include <SKSE/SKSE.h>
 #include "orm/Characters.h"
 
@@ -11,15 +11,20 @@ namespace orm::plugin {
 namespace {
 
 template <class T>
-T* resolve(const FormKey& key)
+T* resolve(const FormKey& key,face::PresetUse use)
 {
     T* form{};
     if (!key.editorId.empty()) {
         form = RE::TESForm::LookupByEditorID<T>(key.editorId);
     } else {
         auto* data = RE::TESDataHandler::GetSingleton();
-        const auto* file = data ? data->LookupModByName(key.plugin) : nullptr;
+        if (!data) throw std::runtime_error("Appearance plugin list unavailable");
+        const auto* file = data->LookupModByName(key.plugin);
         if (!file || file->GetCompileIndex() == 0xFF) {
+            if (use==face::PresetUse::browser) {
+                SKSE::log::warn("Preset dependency unavailable: {}",formIdentifier(key.plugin,key.localId));
+                return nullptr;
+            }
             throw std::runtime_error("Missing appearance plugin " + key.plugin);
         }
         const auto id = runtimeFormId(key.localId, file->GetPartialIndex());
@@ -76,7 +81,7 @@ void changeParts(RE::TESNPC& npc,const Appearance& forms,BeginEdit beginEdit)
             (user && user!=&npc && parts==user->headParts))
             throw std::runtime_error("Preset target shares head part storage");
     }
-    const auto plan=face::planHeadParts<HeadPart>({parts,count},defaults,forms.parts,true,!overlays);
+    const auto plan=face::planHeadParts<HeadPart>({parts,count},defaults,forms.parts,forms.replaceHead,!overlays);
     if (plan.partial)
         SKSE::log::warn("Kept ambiguous or overlay-owned head parts on {:08X}",npc.GetFormID());
     beginEdit();
@@ -86,7 +91,7 @@ void changeParts(RE::TESNPC& npc,const Appearance& forms,BeginEdit beginEdit)
 
 }  // namespace
 
-Appearance resolveAppearance(Preset& preset, std::optional<Target> target)
+Appearance resolveAppearance(Preset& preset, std::optional<Target> target,face::PresetUse use)
 {
     Appearance result;
     result.target=target;
@@ -97,7 +102,8 @@ Appearance resolveAppearance(Preset& preset, std::optional<Target> target)
     });
     if (skipped) SKSE::log::info("Skipped {} preset body values from inactive plugins",skipped);
     for (const auto& saved : preset.parts) {
-        auto* part = resolve<RE::BGSHeadPart>(formKey(saved, preset));
+        auto* part = resolve<RE::BGSHeadPart>(formKey(saved, preset),use);
+        if (!part) continue;
         if (part->IsExtraPart() || *part->type >= RE::BGSHeadPart::HeadPartType::kTotal) {
             throw std::runtime_error("Invalid primary head part");
         }
@@ -115,11 +121,13 @@ Appearance resolveAppearance(Preset& preset, std::optional<Target> target)
         }
         result.parts.push_back(part);
     }
-    if (target && !result.parts.empty())
-        (void)face::planHeadParts<HeadPart>({},raceParts(*target),result.parts,true,false);
     if (!preset.headTexture.empty()) {
-        result.texture = resolve<RE::BGSTextureSet>(formKey({0, 0, preset.headTexture}, preset));
+        result.texture = resolve<RE::BGSTextureSet>(formKey({0, 0, preset.headTexture}, preset),use);
     }
+    result.replaceHead=face::replaceWholeHead<HeadPart>(preset,result.parts,
+        !preset.headTexture.empty() && !result.texture,use,sculptHostName);
+    if (target && !result.parts.empty())
+        (void)face::planHeadParts<HeadPart>({},raceParts(*target),result.parts,result.replaceHead,false);
     return result;
 }
 

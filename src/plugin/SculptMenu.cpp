@@ -375,9 +375,30 @@ public:
         auto* player=RE::PlayerCharacter::GetSingleton();
         if (!mapping || !display_ || original.lock()!=display_ || token!=importToken_ ||
             !player || !display_->head.current(*player)) return;
-        auto actions=head::applyImport(display_->edit(),imported_,*mapping);
+        auto actions=head::applyImport(display_->edit(),imported_,*mapping,display_->head.eyes);
         if (!actions) {
-            SKSE::log::warn("Head import ignored. Check the selected mesh indices, vertex order and topology");
+            const auto* message=actions.error()==head::ImportError::splitEyes ?
+                "Import cancelled. Match the face and eyes together or mask the eye sockets." :
+                "Import cancelled. Check the selected parts, vertex order and topology.";
+            SKSE::log::warn("{}",message);
+            // OpenRaceMenu posts its own success text when this void call
+            // returns. Replace that message on the next UI tick, only in
+            // the same editor and movie. Never keep a live GFx value here.
+            if (auto* tasks=SKSE::GetTaskInterface()) {
+                tasks->AddUITask([original,identity=reinterpret_cast<std::uintptr_t>(p.movie),message,
+                    generation=display_->head.owner.generation,revision=display_->head.owner.preset] {
+                    auto* ui=RE::UI::GetSingleton();
+                    if (!ui || original.expired() || generation!=stateGeneration() ||
+                        revision!=playerPresetRevision()) return;
+                    auto menu=ui->GetMenu<RE::RaceSexMenu>();
+                    if (!menu) return;
+                    auto movie=menu->uiMovie;
+                    if (!movie || reinterpret_cast<std::uintptr_t>(movie.get())!=identity) return;
+                    Value text;
+                    movie->CreateString(&text,message);
+                    movie->Invoke("_root.OpenRaceMenu.status",nullptr,&text,1);
+                });
+            }
             return;
         }
         SKSE::log::info("Head import changed {} parts",actions->size());

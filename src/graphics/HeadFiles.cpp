@@ -532,23 +532,75 @@ bool compatible(const Surface& target,const Surface& incoming)
         (target.triangles==incoming.triangles || ordered(target.triangles)==ordered(incoming.triangles));
 }
 
-std::optional<std::vector<sculpt::Action>> applyImport(Editor& editor,const Imported& parts,
-    std::span<const int> selection)
+// The face and eyes are separate FaceGen parts. A face-only conversion can
+// relocate both sockets while leaving the old eye geometry behind. Test the
+// current geometry in shared head space, without relying on filenames, a
+// companion preset, or a particular vertex order across different parts.
+static bool splitEyes(const Mesh& face,const Mesh& eyes,const Surface* newFace,const Surface* newEyes)
 {
-    if (selection.size()>Editor::maxMeshes) return {};
+    if (bool(newFace)==bool(newEyes)) return false;
+    const auto distance2=[](Vec3 a,Vec3 b) {
+        const float x=a.x-b.x,y=a.y-b.y,z=a.z-b.z;
+        return x*x+y*y+z*z;
+    };
+    // Stock and high-poly heads have close contacts with the open edges
+    // of the eye mesh. A few coincident points on a custom part do not
+    // establish this relationship. Bound work for unusual dense meshes.
+    constexpr float contact=0.02F, gap=0.2F;
+    if (face.surface.points.size()*std::ranges::count(eyes.boundary,1)>16'000'000) return false;
+    std::array<unsigned,2> linked{},separated{};
+    std::vector<bool> used(face.surface.points.size());
+    for (std::size_t i=0;i<eyes.boundary.size();++i) {
+        if (!eyes.boundary[i]) continue;
+        const auto eye=eyes.surface.points[i];
+        auto best=contact*contact;
+        std::size_t index=used.size();
+        for (std::size_t j=0;j<used.size();++j) {
+            const auto d=distance2(eye,face.surface.points[j]);
+            if (d<best) {best=d;index=j;}
+        }
+        if (index==used.size() || used[index]) continue;
+        used[index]=true;
+        const auto side=face.plane.distance(eye)<0 ? 0 : 1;
+        ++linked[side];
+        const auto lid=newFace && !face.masked[index] ? newFace->points[index] : face.surface.points[index];
+        const auto ball=newEyes && !eyes.masked[i] ? newEyes->points[i] : eye;
+        if (distance2(lid,ball)>gap*gap) ++separated[side];
+    }
+    // Reject only a substantial split on both sides. Single-corner edits
+    // and paired imports retain the exact coordinates chosen by the user.
+    for (int side:{0,1})
+        if (separated[side]<4 || separated[side]*2<=linked[side]) return false;
+    return true;
+}
+
+std::expected<std::vector<sculpt::Action>,ImportError> applyImport(Editor& editor,const Imported& parts,
+    std::span<const int> selection,std::optional<Index> eyes)
+{
+    const auto invalid=std::unexpected(ImportError::incompatible);
+    if (selection.size()>Editor::maxMeshes) return invalid;
     const auto n=std::min(selection.size(),editor.meshes().size());
+    std::array<const Surface*,Editor::maxMeshes> incoming{};
     for (Index i=0;i<n;++i) {
         if (selection[i]==-1) continue;
-        if (selection[i]<0) return {};
+        if (selection[i]<0) return invalid;
         const auto it=parts.find(static_cast<Index>(selection[i]));
         if (it==parts.end() || !editor.canImport(i,it->second.points) ||
-            !compatible(editor.meshes()[i].surface,it->second)) return {};
+            !compatible(editor.meshes()[i].surface,it->second)) return invalid;
+        incoming[i]=&it->second;
+    }
+    if (eyes && *eyes<editor.meshes().size()) {
+        for (Index i=0;i<editor.meshes().size();++i) {
+            const auto& mesh=editor.meshes()[i];
+            if (mesh.surface.primary && splitEyes(mesh,editor.meshes()[*eyes],incoming[i],incoming[*eyes]))
+                return std::unexpected(ImportError::splitEyes);
+        }
     }
     std::vector<Action> changes;
     changes.reserve(n);
     for (Index i=0;i<n;++i) {
-        if (selection[i]<0) continue;
-        if (auto a=editor.importMesh(i,parts.at(static_cast<Index>(selection[i])).points)) changes.push_back(*a);
+        if (!incoming[i]) continue;
+        if (auto a=editor.importMesh(i,incoming[i]->points)) changes.push_back(*a);
     }
     return changes;
 }

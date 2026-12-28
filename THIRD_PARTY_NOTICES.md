@@ -4,11 +4,12 @@ OpenRaceMenuBackend is an independent implementation. The package contains a
 modified OpenRaceMenu native companion. No original RaceMenu DLL, OBody DLL,
 game meshes, textures, presets, SKSE or Address Library files are distributed.
 
-## Components and changes through 27 December 2026
+## Components and changes through 28 December 2026
 
 - [SKSE Menu Framework 3 API](https://github.com/QTR-Modding/SKSE-Menu-Framework-3-API/blob/1dcb70179076aae4ab626f43c5baab2735ca5877/SKSEMenuFramework.h#L43-L66)
   by QTR-Modding and contributors. The OBody preview optionally registers
-  for the public after-render event. No framework binaries or headers are bundled.
+  for the public after-render event after checking the [version exports](https://github.com/QTR-Modding/SKSE-Menu-Framework-3/blob/a63fb6c8e40cd12e9f835c731db8703f84a5c564/include/SKSEMenuFramework.h).
+  No framework binaries or headers are bundled.
 
 - OpenBodyMorph 1.0.0, GPL-3.0-or-later. The TRI decoder, deformer, cache,
   data store, tests and offline inspection tools are in `include/obm`,

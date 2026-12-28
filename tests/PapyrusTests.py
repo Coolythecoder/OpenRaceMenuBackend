@@ -19,6 +19,7 @@ class World:
         self.quest = None
         self.mod, self.female, self.nodes = 255, True, True
         self.success = True
+        self.generations = {'announcedSliders': 0, 'model.generation': 0}
 
     def __call__(self, target, name, *args):
         self.calls.append((target, name, args))
@@ -55,6 +56,9 @@ class World:
             return args[0] & args[1]
         elif name == 'ismenuopen':
             return args[0] in self.menu
+        elif target == 'ui' and name == 'getint':
+            assert args[0] == 'RaceSex Menu' and args[1].startswith('_root.OpenRaceMenu.')
+            return self.generations[args[1].removeprefix('_root.OpenRaceMenu.')]
         elif name in ('invokestringa', 'invokestring'):
             assert args[0] in self.menu
             rows = args[2] if isinstance(args[2], list) else [args[2]]
@@ -76,6 +80,9 @@ class World:
             self.morphs.pop(args, None)
         elif name in ('getnumtintmasks', 'getnumplayableraces'):
             return 0
+        elif name == 'ormmenulabels':
+            assert target == 'chargen' and isinstance(args[0], list)
+            return args[0]
         elif name == 'ormpaintrows':
             return [x for x in args[1] if x]
         elif name in ('ormmenuaction', 'applynodeoverrides', 'ormrecoverquest'):
@@ -171,6 +178,91 @@ def quest_tests(scripts):
     quest.call('FlushBuffer', 1)
     assert world.output['RSM_AddWarpaints'] == [f'{i};;test{i}.dds' for i in range(139)]
     assert quest.fields['paintrows'] is None and not quest.fields['paintcount']
+
+
+def menu_label_tests(scripts):
+    class Labels(World):
+        def __call__(self, target, name, *args):
+            result = super().__call__(target, name, *args)
+            if name == 'ormmenulabels':
+                return [row.replace('$Title', 'Translated') if row else row for row in result]
+            return result
+
+    world = Labels()
+    addon = world.quest = Host(scripts, 'RaceMenuPlugin', world)
+    addon.call('OnInit')
+    for method, category, row in (
+            ('AddCategories', True, 'key;;$Title;;1'),
+            ('AddSliders', False, '$Title;;0;;callback;;0;;2;;0.1;;1;;key;;0'),
+            ('AddWarpaints', False, '$Title;;paint.dds')):
+        addon.call(method, None)
+        addon.call(method, [])
+        assert not world.output['RSM_' + method]
+        # A partially filled batch must reach the UI with its slots intact.
+        rows = [None, row, '', row]
+        addon.call(method, rows)
+        assert world.args('ormmenulabels')[-1] == (rows, category)
+        rendered = world.args('invokestringa')[-1][2]
+        label = row.replace('$Title', 'Translated')
+        assert rendered == [None, label, '', label]
+        assert world.output['RSM_' + method] == [label, label]
+
+
+def late_addon_tests(scripts):
+    # Older add-ons can call Parent.OnStartup directly, without replaying OnInit.
+    world = World()
+    addon = world.quest = Host(scripts, 'RaceMenuPlugin', world)
+    addon.call('OnStartup')
+    assert 'RSM_Initialized' in world.events and addon.fields['::_targetactor_var'] == 'player'
+    world.invoke('RSM_Reinitialized')
+    assert len(world.output['RSM_AddCategories']) == 1
+    assert len(world.output['RSM_AddSliders']) == 20
+    world.female = False
+    world.output.clear()
+    world.invoke('RSM_Reinitialized')
+    assert not world.output['RSM_AddCategories'] and len(world.output['RSM_AddSliders']) == 14
+
+    # The movie is already initialized when the quest starts. Publish once,
+    # even if the corresponding SKSE announcement is still in the VM queue.
+    for event in ('RSM_Initialized', 'RSM_Reinitialized'):
+        world = World()
+        world.generations.update({'announcedSliders': 3, 'model.generation': 3})
+        addon = world.quest = Host(scripts, 'RaceMenuPlugin', world)
+        addon.call('OnInit')
+        assert len(world.output['RSM_AddSliders']) == 20
+        world.invoke(event)
+        assert len(world.output['RSM_AddSliders']) == 20
+        world.generations.update({'announcedSliders': 4, 'model.generation': 4})
+        world.invoke('RSM_Reinitialized')
+        assert len(world.output['RSM_AddSliders']) == 40
+
+    # Native rows have changed but the UI has not finished applying a preset.
+    world = World()
+    world.generations.update({'announcedSliders': 3, 'model.generation': 4})
+    addon = world.quest = Host(scripts, 'RaceMenuPlugin', world)
+    addon.call('OnInit')
+    assert not world.output['RSM_AddSliders']
+    world.generations['announcedSliders'] = 4
+    world.invoke('RSM_Reinitialized')
+    assert len(world.output['RSM_AddSliders']) == 20
+
+    # A quest that starts after the movie's first announcement may see only
+    # a slider refresh, even when its category announcement was received.
+    for categories_ready in (True, False):
+        world = World()
+        paint = world.quest = Host(scripts, 'RaceMenu', world)
+        paint.call('OnInit')
+        assert world.args('registerformenu') == [('RaceSex Menu',)]
+        if categories_ready:
+            world.invoke('RSM_CategoriesInitialized')
+        world.invoke('RSM_Reinitialized')
+        world.invoke('RSM_Reinitialized')
+        assert paint.methods.count(('racemenubase', 'oncategoryrequest')) == 1
+        for region in ('Body', 'Face', 'Hand', 'Feet'):
+            assert len(world.output['RSM_Add' + region + 'Paints']) == 1
+        paint.call('OnMenuClose', 'RaceSex Menu')
+        world.invoke('RSM_Reinitialized')
+        assert len(world.output['RSM_AddBodyPaints']) == 2
 
 
 def menu_tests(scripts):
@@ -272,6 +364,8 @@ if __name__ == '__main__':
     archive_tests(scripts)
     version_tests(scripts)
     quest_tests(scripts)
+    menu_label_tests(scripts)
+    late_addon_tests(scripts)
     menu_tests(scripts)
     wrapper_tests(scripts)
     for script in scripts.values():

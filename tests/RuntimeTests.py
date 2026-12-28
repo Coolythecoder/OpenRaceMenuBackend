@@ -21,7 +21,7 @@ def check_se_audit():
     # An AE-only lookup in either preview path must fail even if other IDs match.
     se = (1, 5, 97, 0)
     backend = {26458, 69335, 51534, 68971, 68972, 99862, 99865}
-    ids = backend | {69636, 69638, 80294, 51420, 501797, 21425, 36901, 97746,
+    ids = backend | {69636, 69638, 80294, 51420, 501797, 21425, 36901, 97746, 516573, 67844,
                      100004, 100021, 100033, 100045, 100055, 100065, 100077, 100087,
                      100095, 100118, 100125, 523943, 524063, 527634, 527752, 527834}
     header = struct.pack('<6I12sII', 1, *se, 12, b'SkyrimSE.exe', 8, len(ids))
@@ -78,11 +78,11 @@ def run():
     invalid(struct.pack('<I', 1) + packed[4:], old)
     unsupported = (1, 5, 80, 0)
     invalid(struct.pack('<5I', 1, *unsupported) + packed[20:], unsupported)
-    assert required_for(new, {702}, {901}) == {702, 901, 443440, 52269, 365650, 21910, 37925, 104484,
+    assert required_for(new, {702}, {901}) == {702, 901, 443440, 52269, 365650, 21910, 37925, 104484, 402775, 443410,
                                                 106711, 106728, 106740, 106752, 106762, 106772, 106784,
                                                 106794, 106802, 106825, 106832,
                                                 410523, 410644, 414563, 414675, 414781}
-    assert 82317 in required_for(old, set(), set())
+    assert {82317, 69188, 402775} <= required_for(old, set(), set())
     assert 443440 in required_for((1, 6, 1130, 0), set(), set())
     for data, version in ((dense, new), (packed, old), (legacy, se)):
         for last in range(len(data)):

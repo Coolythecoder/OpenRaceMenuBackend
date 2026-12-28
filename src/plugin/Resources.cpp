@@ -3,6 +3,9 @@
 #include "orm/Preset.h"
 #include "orm/Text.h"
 #include <SKSE/SKSE.h>
+#include <SKSE/Translation.h>
+#include <RE/G/GFxWStringBuffer.h>
+#include <memory>
 
 namespace orm::plugin {
 
@@ -93,6 +96,39 @@ template<class T> T* formAs(std::string_view key)
     return form ? form->As<T>() : nullptr;
 }
 } // namespace
+
+void loadMenuTranslations()
+{
+    // SKSE 2.0.20 discovers translations by enabled ESP/ESM/ESL name.
+    // The UI ships as loose files and the compatibility ESPs are optional.
+    const auto files = activeFiles();
+    for (const std::string name : {"OpenRaceMenu", "RaceMenu", "RaceMenuPlugin"}) {
+        const auto stem = lower(name);
+        if (std::ranges::any_of(files, [&](auto* file) {
+                auto filename = file->GetFilename();
+                return lower(filename.substr(0,filename.rfind('.'))) == stem;
+            })) continue;
+        SKSE::Translation::ParseTranslation(name);
+    }
+}
+
+bool translatedLabel(std::string_view key)
+{
+    if (key.size() > 1024) return false;
+    const auto wide = SKSE::stl::utf8_to_utf16(key);
+    const auto* manager = RE::BSScaleformManager::GetSingleton();
+    if (!wide || !manager || !manager->loader) return false;
+    auto release = [](RE::GFxTranslator* ptr) { ptr->Release(); };
+    std::unique_ptr<RE::GFxTranslator, decltype(release)> translator(
+        manager->loader->GetStateAddRef<RE::GFxTranslator>(RE::GFxState::StateType::kTranslator), release);
+    if (!translator) return false;
+    RE::GFxWStringBuffer result;
+    RE::GFxTranslator::TranslateInfo info;
+    info.key = wide->c_str();
+    info.result = &result;
+    translator->Translate(&info);
+    return !result.empty() && std::wstring_view(result.c_str()) != *wide;
+}
 
 void checkCompatibilityFiles()
 {

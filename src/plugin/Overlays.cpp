@@ -6,6 +6,7 @@
 #include "MenuEvents.h"
 #include "Resources.h"
 #include "orm/MenuData.h"
+#include "orm/MenuLabels.h"
 
 #include <format>
 #include <mutex>
@@ -19,14 +20,28 @@ using Str = RE::BSFixedString;
 std::mutex paintMutex;
 PaintCatalog paints;
 
+std::vector<Str> menuLabels(Tag,std::vector<Str> rows,bool category)
+{
+    for (auto& row: rows) {
+        if (row.empty()) continue;
+        const std::string_view text = row.c_str();
+        // The UI asks for a hair tint using this exact stock paint row.
+        if (!category && text.starts_with(menu::Warpaints::labelPrefix)) continue;
+        if (text.contains('$')) row = menu::displayRow(text,category,translatedLabel).c_str();
+    }
+    return rows;
+}
+
 std::vector<Str> registerPaints(Tag,std::uint32_t region,std::vector<Str> rows)
 {
     std::vector<Str> result;
-    std::scoped_lock lock(paintMutex);
-    for (const auto& row : rows) {
-        if (auto item = paints.registerRow(region,row.c_str())) result.emplace_back(item->c_str());
+    {
+        std::scoped_lock lock(paintMutex);
+        for (const auto& row : rows) {
+            if (auto item = paints.registerRow(region,row.c_str())) result.emplace_back(item->c_str());
+        }
     }
-    return result;
+    return menuLabels(nullptr,std::move(result),false);
 }
 
 orm::overlays::Provider api({settings,
@@ -132,6 +147,7 @@ bool change(RE::Actor& actor, std::string_view event, std::string_view text, flo
 bool registerScripts(RE::BSScript::IVirtualMachine* vm)
 {
     vm->RegisterFunction("ORMPaintRows", "CharGen", registerPaints);
+    vm->RegisterFunction("ORMMenuLabels", "CharGen", menuLabels);
     vm->RegisterFunction("GetNumBodyOverlays", "NiOverride", +[](Tag) {return settings().configured(0,false);});
     vm->RegisterFunction("GetNumHandOverlays", "NiOverride", +[](Tag) {return settings().configured(1,false);});
     vm->RegisterFunction("GetNumFeetOverlays", "NiOverride", +[](Tag) {return settings().configured(2,false);});

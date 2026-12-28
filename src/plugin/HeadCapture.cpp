@@ -229,6 +229,8 @@ bool HeadCapture::capture(RE::Actor& target)
         if (initial && ((initial->vertices && initial->vertices != model.points.size()) ||
             (!initial->offsets.empty() && initial->offsets.rbegin()->first >= model.points.size()))) initial = nullptr;
         if (!editor.add(std::move(model),initial)) continue;
+        if (part.part->type==PartType::kEyes && !part.part->IsExtraPart())
+            eyes=static_cast<Index>(editor.meshes().size()-1);
         SKSE::log::info("Head capture: material for {:08X} ({} vertices, editable {})",part.part->GetFormID(),
             editor.meshes().back().surface.points.size(),editor.meshes().back().surface.morphable);
         RenderLock guard(*renderer);

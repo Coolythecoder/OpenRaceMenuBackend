@@ -56,6 +56,12 @@ void installPreviewFrames() noexcept
     if (!REX::W32::GetModuleHandleW(L"OBody.dll")) return;
     const auto mod = REX::W32::GetModuleHandleW(L"SKSEMenuFramework.dll");
     if (!mod) return;
+    const auto api = reinterpret_cast<MenuAPIVersion>(REX::W32::GetProcAddress(mod, "GetMenuFrameworkAPIVersion"));
+    const auto version = reinterpret_cast<MenuVersion>(REX::W32::GetProcAddress(mod, "GetMenuFrameworkVersion"));
+    if (!compatibleMenuEvents(api, version)) {
+        SKSE::log::warn("Unknown or incompatible SKSE Menu Framework API. Using input for OBody preview.");
+        return;
+    }
     using Register = std::int64_t (*)(void (__stdcall *)(MenuEvent), float);
     const auto add = reinterpret_cast<Register>(REX::W32::GetProcAddress(mod, "RegisterEventPriority"));
     // Both plugins are process-lifetime services. Never register or remove

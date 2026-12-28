@@ -36,6 +36,27 @@ struct Armor {
 struct Wear {bool equipped;bool GetWorn() const {return equipped;}};
 struct Entry {Armor* object;std::vector<Wear*>* extraLists;};
 
+bool colorOwnership()
+{
+    struct Color { int intensity{}; };
+    Color original{17};
+    auto* clone = &original;
+    auto fail = []() -> Color* { return nullptr; };
+    if (ownEmissiveColor(clone, &original, fail) || clone || original.intensity != 17) return false;
+    if (ownEmissiveColor(clone, &original, fail) || clone) return false;
+    alignas(Color) std::byte buffer[sizeof(Color)];
+    auto allocate = [&] { return reinterpret_cast<Color*>(buffer); };
+    clone = &original;
+    if (!ownEmissiveColor(clone, &original, allocate) || clone != allocate() || clone->intensity != 17) return false;
+    clone->intensity = 42;
+    if (original.intensity != 17 || !ownEmissiveColor(clone, &original, fail) || clone->intensity != 42) return false;
+    std::destroy_at(clone);
+    clone = nullptr;
+    if (!ownEmissiveColor(clone, &original, allocate) || clone->intensity != 0) return false;
+    std::destroy_at(clone);
+    return true;
+}
+
 bool shaderBindings()
 {
     using Handle=std::shared_ptr<int>;
@@ -526,6 +547,7 @@ try {
     if (!materialJobs()) return 63;
     if (!transientOwners()) return 62;
     if (!shaderBindings()) return 61;
+    if (!colorOwnership()) return 62;
     if (!tensionCurves()) return 60;
     if (!controllerIsolation()) return 59;
     if (!managedChain()) return 60;

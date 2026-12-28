@@ -1,6 +1,22 @@
 #pragma once
 
+#include <memory>
+#include <utility>
+
 namespace orm::materials {
+
+// The property destructor frees this pointer with the game's allocator.
+// A shallow CopyMembers must not transfer ownership, even on allocation failure.
+template<class Color, class Allocate>
+bool ownEmissiveColor(Color*& slot, const Color* donor, Allocate allocate)
+{
+    if (slot && slot != donor) return true;
+    const auto* source = std::exchange(slot, nullptr);
+    auto* storage = allocate();
+    if (!storage) return false;
+    slot = source ? std::construct_at(storage, *source) : std::construct_at(storage);
+    return true;
+}
 
 // Engine setup sees the new pair. It may reject it, throw, or synchronously
 // install another pair. Keep both previous objects alive through that call.

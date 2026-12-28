@@ -119,15 +119,19 @@ def required_for(version, backend, frontend):
         lighting = {100004, 100021, 100033, 100045, 100055, 100065, 100077, 100087,
                     100095, 100118, 100125}
         shader_types = {523943, 524063, 527634, 527752, 527834}
-        return backend | frontend | lighting | shader_types | {80294, 51420, 501797, 21425, 36901, 97746}
+        return backend | frontend | lighting | shader_types | {80294, 51420, 501797, 21425, 36901, 97746,
+                                                              516573, 67844}
     # The preview renderer changed texture registration in 1.6.1130.
     texture = 443440 if version >= (1, 6, 1130, 0) else 82317
+    # BSScaleformManager and BSScaleformTranslator::GetCachedString.
+    cached_string = 443410 if version >= (1, 6, 1130, 0) else 69188
     # Check selected CommonLib lookups for the console, script and actor paths.
     # CommonLib material constructors and the overlay type checks.
     lighting = {106711, 106728, 106740, 106752, 106762, 106772, 106784, 106794,
                 106802, 106825, 106832}
     shader_types = {410523, 410644, 414563, 414675, 414781}
-    return backend | frontend | lighting | shader_types | {texture, 52269, 365650, 21910, 37925, 104484}
+    return backend | frontend | lighting | shader_types | {texture, 52269, 365650, 21910, 37925, 104484,
+                                                          402775, cached_string}
 
 
 def audit(folder, frontend, runtimes=RUNTIMES, root=ROOT):

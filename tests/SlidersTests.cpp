@@ -1,4 +1,5 @@
 #include "orm/Sliders.h"
+#include "orm/MenuLabels.h"
 
 #include <array>
 #include <iostream>
@@ -92,6 +93,19 @@ void testCatalog()
 
 int main()
 try {
+    using orm::menu::displayLabel;
+    using orm::menu::displayRow;
+    const auto known=[](std::string_view key) { return key == "$Face"; };
+    check(displayLabel("Face",true,known)=="$Face", "retain installed translation");
+    check(displayLabel("$Face",true,known)=="$Face", "avoid a doubled marker");
+    check(displayLabel("Nose width",true,known)=="Nose width", "missing native label");
+    check(displayRow("$Nose;;8;;ORM.Face.$Nose;;-1;;1",false,known)=="Nose;;8;;ORM.Face.$Nose;;-1;;1",
+        "only strip a missing visible label, never the callback");
+    check(displayRow("$tag;;$Eyes;;0",true,known)=="$tag;;Eyes;;0", "category key preserved");
+    check(displayRow("tag;;$Face;;0",true,known)=="tag;;$Face;;0", "localized category");
+    check(displayRow("$Paint;;folder/$a.dds",false,known)=="Paint;;folder/$a.dds", "paint path preserved");
+    check(displayRow("$malformed",false,known)=="$malformed", "reject no rows during label lookup");
+    check(displayRow("",true,known).empty(), "empty array slots");
     testSelection();
     testAddonRows();
     testCatalog();

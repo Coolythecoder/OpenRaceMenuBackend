@@ -8,6 +8,7 @@
 #include "orm/FaceLayer.h"
 #include "orm/FaceAPI.h"
 #include "orm/FaceChannels.h"
+#include "orm/MenuLabels.h"
 #include "orm/HeadParts.h"
 #include "orm/FaceLoad.h"
 #include "orm/FaceModels.h"
@@ -186,16 +187,6 @@ RE::BGSHeadPart* defaultPart(RE::TESNPC& npc, std::uint32_t type)
     return result;
 }
 
-std::string hostName(RE::BGSHeadPart& part)
-{
-    using Index = RE::BGSHeadPart::MorphIndices;
-    for (auto index : {Index::kChargenMorph, Index::kDefaultMorph, Index::kRaceMorph}) {
-        const char* file = part.morphs[index].GetModel();
-        if (file && *file) return file;
-    }
-    return {};
-}
-
 face::MeshCheck observeMesh(RE::BSGeometry& shape,const Applied& layer)
 {
     auto* tri=shape.AsDynamicTriShape();
@@ -262,6 +253,16 @@ bool update(RE::FormID id,const HeadMesh& mesh,Applied& old,std::span<const Vec3
 
 }  // namespace
 
+std::string sculptHostName(RE::BGSHeadPart& part)
+{
+    using Index = RE::BGSHeadPart::MorphIndices;
+    for (auto index : {Index::kChargenMorph, Index::kDefaultMorph, Index::kRaceMorph}) {
+        const char* file = part.morphs[index].GetModel();
+        if (file && *file) return file;
+    }
+    return {};
+}
+
 void beginFaceSession()
 {
     if (!config().face.disableCache) return;
@@ -313,7 +314,7 @@ static std::vector<HeadMesh> collectHeadMeshes(RE::Actor& actor,face::LayerFrame
     std::set<RE::BSGeometry*> shapes;
     const auto add = [&](this auto&& self, RE::BGSHeadPart* part) -> void {
         if (!part || seen.size() >= 256 || !seen.insert(part).second) return;
-        if (frame) frame->expected.emplace(part->GetFormID(),hostName(*part));
+        if (frame) frame->expected.emplace(part->GetFormID(),sculptHostName(*part));
         auto* node = !head || part->formEditorID.empty() ? nullptr : head->GetObjectByName(part->formEditorID);
         auto* shape = node ? node->AsGeometry() : nullptr;
         if (shape && shapes.insert(shape).second) {
@@ -321,7 +322,7 @@ static std::vector<HeadMesh> collectHeadMeshes(RE::Actor& actor,face::LayerFrame
             auto* fod = extra ? netimmerse_cast<MorphData*>(extra) : nullptr;
             if (fod && (!fod->vertexData || !fod->vertexCount || fod->vertexCount > 65535 ||
                     fod->modelVertexCount < fod->vertexCount)) fod = nullptr;
-            result.push_back({part, RE::NiPointer{shape}, RE::NiPointer{fod}, hostName(*part)});
+            result.push_back({part, RE::NiPointer{shape}, RE::NiPointer{fod}, sculptHostName(*part)});
         }
         for (auto* extra : part->extraParts) self(extra);
     };
@@ -458,8 +459,9 @@ std::vector<std::string> faceSliders(RE::Actor& actor)
             value=static_cast<float>(face::currentIndex<RE::BGSHeadPart>(list,current));
         }
         const auto tag = s.category == 512 ? "ORM.Extra" : s.category == 1024 ? "ORM.Expressions" : "";
-        result.push_back("$" + std::format("{};;{};;{}{};;{};;{};;{};;{};;{};;0",
-            s.name, s.category, prefix, s.name, std::min(value, s.minimum(cfg.sliderMultiplier)), std::max(value, maxValue),
+        result.push_back(std::format("{};;{};;{}{};;{};;{};;{};;{};;{};;0",
+            menu::displayLabel(s.name,true,translatedLabel), s.category, prefix, s.name,
+            std::min(value, s.minimum(cfg.sliderMultiplier)), std::max(value, maxValue),
             s.step(cfg.sliderInterval), value, tag));
     }
     return result;

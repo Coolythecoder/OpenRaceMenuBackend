@@ -32,6 +32,7 @@ struct HeadCapture {
     std::vector<head::Material> materials;
     std::map<std::string,std::string> templates;
     std::size_t templateBytes{};
+    std::optional<sculpt::Index> eyes;
     bool complete{};
     std::vector<TexturePtr> sources;
     TexturePtr faceTint;
