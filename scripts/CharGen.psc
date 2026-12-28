@@ -20,6 +20,17 @@ Function ExportSlot(String fileName) Global Native
 Bool Function LoadCharacterPresetEx(Actor akDestination, String characterName, ColorForm hairColor, Int flags = -1) Global Native
 Function SaveCharacterPreset(Actor akSource, String characterName) Global Native
 
+; Ask registered add-on quests for their paint lists while the editor is closed.
+; Replies are asynchronous. Check the revision for changes and read up to 64
+; name;;texture rows per page. Extended rows keep their pipe-separated channels.
+; Use 256..259 for body, hands, feet and face or 0..14 except 6 for tints (7 is warpaint).
+Bool Function ORMRequestPaints() Global Native
+Int Function ORMPaintRevision() Global Native
+String[] Function ORMGetPaints(Int kind, Int offset = 0) Global Native
+
+; Internal submission from RaceMenuBase. Zero identifies live editor batches.
+Function ORMRecordPaints(Quest source, Int region, String[] rows, Int ticket) Global Native
+
 ; Preserve the full texture set while the browser previews its diffuse layer.
 String[] Function ORMPaintRows(Int region, String[] rows) Global Native
 String[] Function ORMMenuLabels(String[] rows, Bool categories) Global Native

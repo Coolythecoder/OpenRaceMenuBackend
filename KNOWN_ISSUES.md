@@ -2,6 +2,14 @@
 
 This file tracks limitations of the independent backend. Each release also includes its [parity matrix](PARITY_MATRIX.md) and [manual checks](RUNTIME_TESTS.md).
 
+## 1.2.4 paints and reskins
+
+- A third-party picker has to use the new catalog. Its own discovery code and filters are outside the backend's control. Add-on quests must be running, registered and able to answer outside the editor. An add-on that requires an open movie can contribute later during editor use. Revisit after the revision changes.
+- The catalog contains registrations and playable-race mask paths. It cannot list arbitrary loose folders or unrelated JSON catalogs. A DDS-only replacer can change several existing options without adding any new names. The original pack may also reference missing textures. The backend does not substitute a warpaint for an unavailable face overlay.
+- The native snapshot preserves distinct quest and race sources. Papyrus pages group matching texture paths per kind, ignoring ASCII case and slash direction. The per-world catalog accepts up to 32,768 source entries and 16 MiB of labels and paths. Late additions beyond the limits do not prevent editor delivery.
+- Frost and compatible visual edits require OpenRaceMenu 1.0.1. Original RaceMenu menu files and binary patches for its BSA need an OpenRaceMenu port. The checker can recognize some visual-only changes with a pinned 1.0.1 reference. Unrecognized edits still need manual review.
+- The skin query reads the first eligible loaded surface. Hidden body parts and unnamed runtime textures may be absent. It does not enumerate inactive texture packs. Mixed normal-map rendering, appearance after reload and UI placement need [in-game checks](RUNTIME_TESTS.md#124-paints-and-reskins).
+
 ## 1.2.3 DDNG and Poser Hotkeys Plus
 
 - [Filename compatibility](tools/DDNG.md) satisfies the tested DDNG and Poser 2.5.1 dependency checks offline. Gameplay with both mods is pending. Standard packages still omit `skee64.dll` by design.

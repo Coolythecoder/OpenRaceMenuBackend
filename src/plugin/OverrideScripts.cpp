@@ -1,4 +1,5 @@
 #include "Visuals.h"
+#include "OverlayScene.h"
 #include "Resources.h"
 
 namespace orm::plugin::visuals {
@@ -132,6 +133,17 @@ T liveSkin(Tag, Ref r, bool first, skee_u32 mask, Int k, Int i)
     return value<T>(r,false,skin(first,mask),k,i,true);
 }
 
+std::vector<Str> skinTextures(Tag,RE::Actor* actor,bool first,Int region)
+try {
+    const auto paths=layers::skinTextures(actor,first,region);
+    std::vector<Str> result;
+    if (paths) {
+        result.reserve(paths->size());
+        for (const auto& path:*paths) result.emplace_back(path.c_str());
+    }
+    return result;
+} catch (...) {return {};}
+
 }  // namespace
 
 bool registerOverrides(RE::BSScript::IVirtualMachine* vm)
@@ -229,6 +241,7 @@ bool registerOverrides(RE::BSScript::IVirtualMachine* vm)
     vm->RegisterFunction("RemoveAllWeaponNodeOverrides", "NiOverride", +[](Tag, Ref r, bool sex, bool first, Weapon w, Str n) {
         remove(r,sex,weapon(w,n.c_str(),first),Scope::node);
     });
+    vm->RegisterFunction("ORMGetSkinTextures", "NiOverride", skinTextures);
     vm->RegisterFunction("HasSkinOverride", "NiOverride", +[](Tag, Ref r, bool sex, bool first, skee_u32 mask, Int k, Int i) {
         return has(r,sex,skin(first,mask),k,i);
     });

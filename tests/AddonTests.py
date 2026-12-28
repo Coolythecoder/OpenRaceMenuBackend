@@ -11,6 +11,7 @@ from check_addons import audit, quote, records, replay, trace
 from check_scripts import providers
 from papyrus import check, Script
 from check_install import Report, check_obody_script
+from PapyrusTests import Host, World
 
 # A minimal caller using the public event entry point. Never installed.
 CLIENT = """Scriptname OBodyNative Hidden
@@ -72,6 +73,92 @@ Float Function ReadXPMSEData(Actor target, String key, Int layer)
 EndFunction
 """
 }
+
+
+def paint_client(compiler, src, root, scripts):
+    folder = root / 'catalog'
+    folder.mkdir()
+    addon = folder / 'PaintProbe.psc'
+    addon.write_text('''Scriptname PaintProbe extends RaceMenuBase
+Event OnWarpaintRequest()
+    AddWarpaint("$Moon", "face.dds")
+EndEvent
+Event OnBodyPaintRequest()
+    Int i = 0
+    While i < 65
+        AddBodyPaint("Stripe " + i, "body" + i + ".dds")
+        i += 1
+    EndWhile
+EndEvent
+Event OnHandPaintRequest()
+    String[] wraps = New String[2]
+    wraps[0] = "Wrap;;left.dds"
+    wraps[1] = "Glove;;right.dds"
+    AddHandPaints(wraps)
+EndEvent
+Event OnFeetPaintRequest()
+    AddFeetPaint("Ankle", "foot.dds")
+EndEvent
+Event OnFacePaintRequest()
+    AddFacePaintEx("Star", "star.dds", "normal.dds")
+EndEvent
+Bool Function ReadCatalog()
+    If CharGen.ORMRequestPaints()
+        Int revision = CharGen.ORMPaintRevision()
+        String[] first = CharGen.ORMGetPaints(256)
+        String[] more = CharGen.ORMGetPaints(256, 64)
+        Return revision > 0 && first.Length == 64 && more.Length == 1
+    EndIf
+    Return False
+EndFunction
+String[] Function ReadSkin(Actor who, Bool first, Int region)
+    Return NiOverride.ORMGetSkinTextures(who, first, region)
+EndFunction
+''', encoding='utf-8')
+    subprocess.run([str(compiler), '--game=skyrim', '--ignorecwd', '--enable-debug-info=0',
+                    '--async-write=0', '-i', f'{folder};{src};{src / "imports"}', '-f', str(src / 'flags.flg'),
+                    '-o', str(folder), str(addon)], check=True, timeout=60)
+    script = Script(addon.with_suffix('.pex'), instructions=True)
+    assert not check(scripts, [script])
+    catalog = {}
+
+    class Consumer(World):
+        def __call__(self, target, name, *args):
+            if (target, name) == ('nioverride', 'ormgetskintextures'):
+                actor, first, region = args
+                assert actor == 'player' and region == 3
+                return [] if first else ['Face.dds', 'Face_msn.dds'] + [''] * 7
+            if target == 'chargen':
+                if name == 'ormrequestpaints':
+                    self.invoke('ORM_RequestPaints', value=3.)
+                    return True
+                if name == 'ormpaintrevision':
+                    return 1
+                if name == 'ormgetpaints':
+                    kind, offset = args
+                    return catalog[kind][offset:offset + 64]
+                if name == 'ormrecordpaints':
+                    _, region, rows, ticket = args
+                    if ticket:
+                        assert ticket == 3
+                        catalog.setdefault(256 + region if region < 4 else 7, []).extend(x for x in rows if x)
+            return super().__call__(target, name, *args)
+
+    world = Consumer()
+    host = world.quest = Host({**scripts, script.name: script}, script.name, world)
+    host.call('OnInit')
+    world.menu.clear()
+    assert host.call('ReadCatalog') and not world.output
+    assert host.call('ReadSkin', 'player', True, 3) == []
+    assert host.call('ReadSkin', 'player', False, 3) == ['Face.dds', 'Face_msn.dds'] + [''] * 7
+    assert catalog == {7: ['$Moon;;face.dds'], 256: [f'Stripe {i};;body{i}.dds' for i in range(65)],
+                       257: ['Wrap;;left.dds', 'Glove;;right.dds'], 258: ['Ankle;;foot.dds'],
+                       259: ['Star;;star.dds|normal.dds' + '|ignore' * 6]}
+    batches = world.args('ormrecordpaints')
+    world.menu.add('RaceSex Menu')
+    world.invoke('RSM_Initialized')
+    assert [(q, region, rows, 0) for q, region, rows, _ in batches] == world.args('ormrecordpaints')[len(batches):]
+    assert world.output['RSM_AddBodyPaints'] == catalog[256]
 
 
 def client_variants(compiler, src, root, scripts, exe):
@@ -148,6 +235,7 @@ def run(compiler, build, exe):
         reject(lambda: audit([(path, corrupt)], scripts, {}, 1), 'getbodymorph/4')
         reject(lambda: audit([], scripts, {}, 1), 'No client')
         client_variants(compiler, src, root, scripts, exe)
+        paint_client(compiler, src, root, scripts)
     for name in ('', 'a\nb', '\0', 'x' * 1025):
         reject(lambda: quote(name), 'Invalid client name')
     replay([trace('Width "Alias"', 'Driver\\Left', -.25, True),

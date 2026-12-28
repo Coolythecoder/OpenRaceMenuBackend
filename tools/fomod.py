@@ -1,4 +1,5 @@
 """Assemble the verified Data archives and alternate bridges into one installer."""
+from itertools import product
 from pathlib import Path
 from xml.etree import ElementTree as XML
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -7,6 +8,8 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 BRIDGE = "SKSE/Plugins/OpenRaceMenuNative.dll"
 FILENAME_BRIDGE = "SKSE/Plugins/skee64.dll"
 PLUGINS = {BRIDGE, "SKSE/Plugins/OpenRaceMenu.dll", "SKSE/Plugins/OpenRaceMenuBackend.dll"}
+THEME = "Interface/openrm/skin.ini"
+THEME_SOURCE = Path(__file__).resolve().parents[1] / "config/skin.ini"
 
 
 def installer_name(version):
@@ -41,11 +44,13 @@ def verify(path, version, modern, legacy, masters, compatibility):
     choices = runtime.findall("./plugins/plugin")
     sources = ("Modern", "Legacy", "ModernCompat", "LegacyCompat")
     assert len(choices) == len(sources)
-    extra, = optional.findall("./plugins/plugin")
-    assert all(p.find("typeDescriptor/type").get("name") == "Optional" for p in (*choices, extra))
-    assert not config.findall(".//file") and len(config.findall(".//folder")) == len(choices) + 2
+    extra, theme = optional.findall("./plugins/plugin")
+    assert all(p.find("typeDescriptor/type").get("name") == "Optional" for p in (*choices, extra, theme))
+    assert not config.findall(".//file") and len(config.findall(".//folder")) == len(choices) + 3
     assert config.find("requiredInstallFiles/folder").get("source") == "Common"
     assert extra.find("files/folder").get("source") == "Masters"
+    assert theme.find("files/folder").get("source") == "Frost"
+    assert THEME not in modern and THEME not in masters
     used = set()
     for choice, source in zip(choices, sources):
         assert choice.find("files/folder").get("source") == source
@@ -58,10 +63,12 @@ def verify(path, version, modern, legacy, masters, compatibility):
             reference[FILENAME_BRIDGE] = compatibility[target]
         else:
             assert "Standard" in choice.get("name")
-        for enable in (False, True):
+        for enable, frost in product((False, True), repeat=2):
             folders = config.findall("requiredInstallFiles/folder") + choice.findall("files/folder")
             if enable:
                 folders += extra.findall("files/folder")
+            if frost:
+                folders += theme.findall("files/folder")
             data = {}
             for folder in folders:
                 assert folder.get("destination") == ""
@@ -73,8 +80,10 @@ def verify(path, version, modern, legacy, masters, compatibility):
                         assert destination not in data, destination
                         data[destination] = content
             expected = reference | masters if enable else reference
-            assert data == expected, (choice.get("name"), enable)
-            print(f"Verified {choice.get('name')}, masters {enable}, {len(data)} matching files")
+            if frost:
+                expected = expected | {THEME: THEME_SOURCE.read_bytes()}
+            assert data == expected, (choice.get("name"), enable, frost)
+            print(f"Verified {choice.get('name')}, masters {enable}, Frost {frost}, {len(data)} matching files")
     assert used == files.keys(), "Unreferenced installer files"
 
 
@@ -124,6 +133,7 @@ def build_installer(directory, version, compatibility):
         else:
             files["Common/" + name] = content
     files.update({"Masters/" + name: data for name, data in masters.items()})
+    files["Frost/" + THEME] = THEME_SOURCE.read_bytes()
     path = directory / installer_name(version)
     with ZipFile(path, "w") as archive:
         for name in sorted(files):

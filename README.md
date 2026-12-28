@@ -1,4 +1,4 @@
-# OpenRaceMenuBackend 1.2.3
+# OpenRaceMenuBackend 1.2.4
 
 An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). It provides character editing, presets, Sculpt, camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use its native, Papyrus and Scaleform interfaces without installing original RaceMenu.
 
@@ -6,7 +6,7 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 
 ## Choosing a download
 
-**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.3-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
+**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.4-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
 
 | Installer choice | Requirements |
 | --- | --- |
@@ -17,17 +17,23 @@ Choose **Filename compatibility for DDNG / Poser Hotkeys Plus** if a mod checks 
 
 **Do not combine the two bridges or use original RaceMenu DLL patches.** A mod that writes to private offsets in the original DLL can crash Skyrim if it finds a different DLL by that name. [Read the compatibility instructions](tools/DDNG.md) before switching. Poser Hotkeys Plus SSE 2.5.1 checks separately for the 1.5.97 Address Library file.
 
-The installer supplies three matching DLLs. Keep them together and let the backend win the conflict with OpenRaceMenu. On 1.5.97, only the separate 3D model in the preset browser is disabled. Preset selection, application, the player in the editor and the Sculpt viewport remain enabled. See the [1.2.3 test checklist](RUNTIME_TESTS.md#123-ddng-and-poser-hotkeys-plus).
+The installer supplies three matching DLLs. Keep them together and let the backend win the conflict with OpenRaceMenu. On 1.5.97, only the separate 3D model in the preset browser is disabled. Preset selection, application, the player in the editor and the Sculpt viewport remain enabled. See the [1.2.4 test checklist](RUNTIME_TESTS.md#124-paints-and-reskins).
+
+**Replacing RaceMenu and using reskins.** Disable original RaceMenu and its original scripts, DLL and archives. Keep OpenRaceMenu 1.0.1 as your interface and let this backend supply the matching companion DLL. Use the optional masters if a save or mod requires them. Conventional character texture replacements can stay installed. Keep the correct meshes and texture paths for your body and head.
+
+The installer includes an optional **Frost** skin. Leave it unchecked to keep the normal interface or your own theme. Frost uses `Interface/openrm/skin.ini`. It leaves `openrm.ini` and the menu SWFs intact. Use artwork built for OpenRaceMenu. A replacement for original RaceMenu's `racesex_menu.swf` or a binary patch for `RaceMenu.bsa` can break the editor. See [theme settings](CONFIGURATION.md#interface-reskins).
+
+**For mod authors**, the [native SDK](tools/sdk/README.md#discover-tattoos-overlays-and-makeup) and [Papyrus functions](#discovering-paints-and-character-skins) expose paint registrations and face masks from multiple sources. A mod that builds its own list must opt in. Installing the backend alone cannot change that mod's filtering.
 
 **Standalone build outputs** are available for manual packaging and file checks. Use exactly one runtime package if you skip the installer.
 
 | File | Contents |
 | --- | --- |
-| `OpenRaceMenuBackend-1.2.3.zip` | Skyrim 1.6.640 through 1.7.x |
-| `OpenRaceMenuBackend-1.2.3-se-1.5.97.zip` | Skyrim 1.5.97 only |
-| `OpenRaceMenuBackend-1.2.3-masters.zip` | Optional compatibility plugins for either runtime |
-| `OpenRaceMenuBackend-1.2.3-source.zip` | Source and tests for both builds. Keep this outside Data. |
-| `OpenRaceMenuBackend-1.2.3-sdk.zip` | Developer headers and a read-only SKSE 2.0.20 example. Keep this outside Data. |
+| `OpenRaceMenuBackend-1.2.4.zip` | Skyrim 1.6.640 through 1.7.x |
+| `OpenRaceMenuBackend-1.2.4-se-1.5.97.zip` | Skyrim 1.5.97 only |
+| `OpenRaceMenuBackend-1.2.4-masters.zip` | Optional compatibility plugins for either runtime |
+| `OpenRaceMenuBackend-1.2.4-source.zip` | Source and tests for both builds. Keep this outside Data. |
+| `OpenRaceMenuBackend-1.2.4-sdk.zip` | Developer headers and a read-only SKSE 2.0.20 example. Keep this outside Data. |
 
 **If an earlier build rejected an original RaceMenu co-save**, retest the original pre-migration save pair in a separate profile. A later save cannot recover records that never imported. See the [1.2.2 migration and editor checks](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
 
@@ -91,6 +97,28 @@ Restart Skyrim after deployment. [See the 0.17.0 example](RUNTIME_TESTS.md#0170-
    has its own co-save format. A migrated game needs the pre-migration
    save and its original co-save for a rollback to RaceMenu.
 
+## Discovering paints and character skins
+
+From a dependent Papyrus script with the packaged 1.2.4 sources available, request paint registrations once after loading, with the editor closed. The request starts asynchronous callbacks. Read again when `CharGen.ORMPaintRevision()` changes. A successful request does not mean every quest has replied. Rate-limit retries and stop polling when your menu closes.
+
+```papyrus
+; Start the request outside the editor. Keep the result for your own retry logic.
+Bool started = CharGen.ORMRequestPaints()
+
+; In a later update, read all pages in the desired category.
+Int offset = 0
+String[] rows = CharGen.ORMGetPaints(256, offset)
+While rows && rows.Length > 0
+    ; Consume rows here. Extended registrations preserve pipe-separated textures.
+    offset += rows.Length
+    rows = CharGen.ORMGetPaints(256, offset)
+EndWhile
+```
+
+`ORMGetPaints` returns up to 64 `name;;textures` entries per call, with duplicate paths collapsed within each kind. Use 256 for body, 257 for hands, 258 for feet, 259 for face overlays and 7 for warpaint. Other face tint types are 0 through 14 except 6 (skin tone). Examples include lips (1), cheeks (2) and eyeliner (3). Native visitors can filter race masks by race ID, sex and tint index, and group add-on entries by quest ID. A quest can reuse a label or a folder used by another mod.
+
+`NiOverride.ORMGetSkinTextures(actor, firstPerson, region)` reads the loaded skin surface. Regions 0, 1, 2 and 3 select body, hands, feet and head. The nine entries follow texture-set order. Missing channels have empty strings. An unavailable surface returns an empty array. First-person queries are for the player and exclude the head. Visibility depends on equipment and which mesh is attached. Use existing NiOverride skin functions to apply overrides. Reading these paths never changes the actor.
+
 ## Optional masters
 
 The installer checkbox adds `RaceMenu.esp`, `RaceMenuPlugin.esp` and their
@@ -139,7 +167,7 @@ and checks active compatibility masters against the same archive. Omit
 `--masters` when using the FOMOD.
 
 ```powershell
-python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "OpenRaceMenuBackend-1.2.3-fomod.zip" --references --frontend "<OpenRaceMenu-1.0.1.zip>" --logs "<SKSE log folder>"
+python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "OpenRaceMenuBackend-1.2.4-fomod.zip" --references --frontend "<OpenRaceMenu-1.0.1.zip>" --logs "<SKSE log folder>"
 ```
 
 For filename compatibility, supply the matching FOMOD with `--package` so the checker can verify the bridge byte for byte.
@@ -432,7 +460,7 @@ Run `cmake --build --preset plugin-se --target package` for the SE ZIP.
 Direct CMake targets produce unverified ZIPs in each preset's `candidates` folder.
 The [release command](#producing-a-local-candidate) checks the packages and
 writes the results to `build/plugin`. With `--se`, it also creates
-`OpenRaceMenuBackend-1.2.3-fomod.zip`. Each standalone runtime ZIP (Standard only) and the
+`OpenRaceMenuBackend-1.2.4-fomod.zip`. Each standalone runtime ZIP (Standard only) and the
 optional masters ZIP have a Skyrim Data layout. The separate `-source.zip`
 contains the backend source, build files, dependency pins and tests. The build
 does not install anything in the game.

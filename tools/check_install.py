@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 import struct
+import zlib
 from zipfile import ZipFile, BadZipFile
 
 
@@ -31,10 +32,13 @@ FRONTEND = ("Interface/racesex_menu.swf", "Interface/openrm/openrm.ini") + tuple
     ("chinese", "czech", "english", "french", "german", "italian", "japanese", "polish", "russian", "spanish"))
 # SHA256 of the ten concatenated binary SHA256 digests in lower-case path order.
 MOVIES_101 = "36873a0e7f75d669c462ba025cdfbc8da3968667f889ecb874ff1320a3c2d5be"
+MOVIE_LIMIT = 16 * 1024 * 1024
 
 
 def menu_files(report, root, compare):
     """Check the loose editor independently of the companion and translations."""
+    if (root / "Interface/openrm/skin.ini").is_file():
+        report.notes.append("Optional OpenRaceMenu theme file present at Interface/openrm/skin.ini.")
     missing = []
     for name in FRONTEND:
         path = root / name
@@ -59,7 +63,7 @@ def menu_files(report, root, compare):
     movies = hashlib.sha256()
     for item in sorted((p for p in FRONTEND if p.endswith(".swf")), key=str.casefold):
         path = root / item
-        if path.stat().st_size > 16 * 1024 * 1024:
+        if path.stat().st_size > MOVIE_LIMIT:
             report.warnings.append(f"Skipped oversized menu file {item}")
             return
         with path.open("rb") as stream:
@@ -471,6 +475,141 @@ def editor_result(report, directory, package=None):
         report.notes.append("Editor opening recorded. Callback registration alone cannot establish UI delivery.")
 
 
+def _inflate_swf(data, size):
+    if not 0 < size <= MOVIE_LIMIT:
+        raise ValueError("Invalid SWF expansion size")
+    stream = zlib.decompressobj()
+    expanded = stream.decompress(data, size + 1)
+    if len(expanded) != size or not stream.eof or stream.unused_data or stream.unconsumed_tail:
+        raise ValueError("Invalid SWF compression")
+    return expanded
+
+
+def _swf_body(raw):
+    signature, version, size = struct.unpack_from("<3sBI", raw)
+    if signature not in (b"FWS", b"CWS") or version != 10 or not 8 < size <= MOVIE_LIMIT:
+        raise ValueError("Unsupported SWF")
+    body = memoryview(raw)[8:]
+    if signature == b"CWS":
+        body = memoryview(_inflate_swf(body, size - 8))
+    if len(body) != size - 8:
+        raise ValueError("Incorrect SWF length")
+    return body
+
+
+def _swf_tag(data):
+    header, = struct.unpack_from("<H", data)
+    length, start = header & 63, 2
+    if length == 63:
+        length, = struct.unpack_from("<I", data, 2)
+        start = 6
+    if start + length > len(data):
+        raise ValueError("Truncated SWF tag")
+    return header >> 6, data[start:start + length], data[start + length:]
+
+
+def _matrix_end(data, offset):
+    # Gradients use a bit-packed optional scale, rotation and translation.
+    bit = offset * 8
+
+    def read(width):
+        nonlocal bit
+        value = 0
+        for _ in range(width):
+            value = (value << 1) | ((data[bit // 8] >> (7 - bit % 8)) & 1)
+            bit += 1
+        return value
+
+    for _ in range(2):
+        if read(1):
+            count = read(5)
+            bit += 2 * count
+    count = read(5)
+    return (bit + 2 * count + 7) // 8
+
+
+def _shape_recolor(tag, original, deployed):
+    # Locate colors from the pinned reference only. Compare every other byte,
+    # including character ID, bounds, path data and gradient control points.
+    if len(original) != len(deployed):
+        return False
+    normalized = bytearray(deployed)
+    channels = 4 if tag in (32, 83) else 3
+
+    def color(pos):
+        normalized[pos:pos + channels] = original[pos:pos + channels]
+        return pos + channels
+
+    pos = 2 + (5 + 4 * (original[2] >> 3) + 7) // 8
+    if tag == 83:  # DefineShape4 also has edge bounds and flags.
+        pos += (5 + 4 * (original[pos] >> 3) + 7) // 8 + 1
+    fills = original[pos]
+    pos += 1
+    if fills == 255:
+        return False
+    for _ in range(fills):
+        kind = original[pos]
+        pos += 1
+        if kind == 0:  # Solid
+            pos = color(pos)
+        elif kind in (16, 18, 19):  # Linear, radial, focal radial
+            pos = _matrix_end(original, pos)
+            stops = original[pos] & 15
+            pos += 1
+            for _ in range(stops):
+                pos = color(pos + 1)
+            if kind == 19:
+                pos += 2
+        else:
+            return False
+    # Keep LINESTYLE2 and any later style changes byte-identical.
+    if tag != 83:
+        lines = original[pos]
+        if lines == 255:
+            return False
+        pos += 1
+        for _ in range(lines):
+            pos = color(pos + 2)
+    return pos < len(original) and normalized == original
+
+
+def _same_timeline(reference, deployed, depth=0):
+    if depth > 12:
+        return False
+    while reference and deployed:
+        code, a, reference = _swf_tag(reference)
+        other, b, deployed = _swf_tag(deployed)
+        if code != other:
+            return False
+        if code == 0:
+            return not (a or b or reference or deployed)
+        if a == b:
+            continue
+        if code == 39:  # DefineSprite, including its own nested timeline
+            if a[:4] != b[:4] or not _same_timeline(a[4:], b[4:], depth + 1):
+                return False
+        elif code in (2, 22, 32, 83):
+            if not _shape_recolor(code, a, b):
+                return False
+        elif code == 36 and a[:7] == b[:7] and a[2] == 5:
+            # The two lossless ARGB bitmaps in 1.0.1 keep their IDs and dimensions.
+            width, height = struct.unpack_from("<HH", a, 3)
+            _inflate_swf(b[7:], width * height * 4)
+        elif code != 9 or len(b) != 3:  # SetBackgroundColor
+            return False
+    return False
+
+
+def presentation_only(reference, deployed):
+    """Compare against a pinned original. Unknown tag changes fail closed."""
+    try:
+        a, b = _swf_body(reference), _swf_body(deployed)
+        start = (5 + 4 * (a[0] >> 3) + 7) // 8 + 4  # Stage bounds, rate and frame count
+        return a[:start] == b[:start] and _same_timeline(a[start:], b[start:])
+    except (ValueError, IndexError, struct.error, zlib.error):
+        return False
+
+
 def check_frontend(report, root, package):
     wanted = {path.casefold(): path for path in FRONTEND}
     entries = {}
@@ -478,7 +617,7 @@ def check_frontend(report, root, package):
         key = item.filename.replace("\\", "/").casefold()
         if key not in wanted:
             continue
-        if key in entries or not 0 < item.file_size <= 16 * 1024 * 1024:
+        if key in entries or not 0 < item.file_size <= MOVIE_LIMIT:
             report.errors.append(f"Duplicate or invalid frontend reference for {wanted[key]}")
             return
         entries[key] = item
@@ -486,32 +625,42 @@ def check_frontend(report, root, package):
         report.errors.append("Frontend ZIP lacks " + ", ".join(wanted[k] for k in sorted(wanted.keys() - entries.keys())))
         return
     movies = hashlib.sha256()
-    matched = translations = 0
+    hashes = {}
     for key, entry in sorted(entries.items()):
         with package.open(entry) as reference:
-            expected = digest(reference)
+            hashes[key] = digest(reference)
+        if key.endswith(".swf"):
+            movies.update(hashes[key])
+    trusted = movies.hexdigest() == MOVIES_101
+    matched = translations = 0
+    for key, entry in sorted(entries.items()):
         movie = key.endswith(".swf")
-        if movie:
-            movies.update(expected)
         path = root / wanted[key]
         if not path.is_file() or not path.stat().st_size:
             report.errors.append(f"Missing loose frontend file {wanted[key]}")
             continue
         if path.stat().st_size == entry.file_size:
             with path.open("rb") as deployed:
-                if digest(deployed) == expected:
+                if digest(deployed) == hashes[key]:
                     matched += 1
                     if key.endswith(".txt"):
                         translations += 1
                     continue
+        if movie and trusted and path.stat().st_size <= MOVIE_LIMIT:
+            with path.open("rb") as deployed:
+                data = deployed.read(MOVIE_LIMIT + 1)
+            if len(data) <= MOVIE_LIMIT and presentation_only(package.read(entry), data):
+                report.warnings.append(f"Possible UI reskin or repack for {wanted[key]}. "
+                                       "Timeline and scripts match OpenRaceMenu 1.0.1. Verify visuals in game.")
+                continue
         # Translations and the menu configuration can be customized.
         (report.errors if movie else report.warnings).append(f"Frontend file differs for {wanted[key]}")
-    if movies.hexdigest() != MOVIES_101:
+    if not trusted:
         report.warnings.append("Reference SWFs differ from the OpenRaceMenu 1.0.1 release.")
     report.matched += matched
     report.notes.append(f"Matched {matched}/{len(wanted)} loose interface files. "
                         "The main backend ZIP supplies the companion DLL. Archived UI files are unchecked.")
-    if matched - translations == 11 and translations < 10 and movies.hexdigest() == MOVIES_101:
+    if matched - translations == 11 and translations < 10 and trusted:
         report.notes.append(
             f"All 11 editor resources match OpenRaceMenu 1.0.1. Translation files matched {translations}/10. "
             "The editor falls back to English for missing translation entries.")

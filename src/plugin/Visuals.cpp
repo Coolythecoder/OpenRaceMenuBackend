@@ -142,7 +142,20 @@ bool replace(Scene& scene, Shape* shape, const Properties& values, const dyes::M
     Scene pending;
     const auto prior=scene.find(shape);
     auto& row=prior==scene.end() ? pending[shape] : prior->second;
-    const bool corrected = tangent.value_or(row.replacement.get()==light && row.tangentSpace);
+    bool corrected = tangent.value_or(row.replacement.get()==light && row.tangentSpace);
+    // A private NiOverride TXST can use a different normal space from both
+    // the race and the NPC skin. Read the original flags, never our last clone.
+    if (const auto* prop=get(values,6); prop && body::options().tangentCorrection) {
+        auto* source=row.replacement.get()==light ? row.original.get() : light;
+        if (source && source->material &&
+            source->material->GetFeature()==RE::BSShaderMaterial::Feature::kFaceGenRGBTint) {
+            const auto* id=std::get_if<std::string>(&prop->data);
+            auto* form=id ? assetForm(*id) : nullptr;
+            auto* set=form && !form->IsDeleted() ? form->As<RE::BGSTextureSet>() : nullptr;
+            if (set) corrected=source->flags.any(RE::BSShaderProperty::EShaderPropertyFlag::kModelSpaceNormals) &&
+                !set->flags.any(RE::BGSTextureSet::Flag::kHasModelSpaceNormalMap);
+        }
+    }
     if (values.empty() && masksToApply.empty() && !corrected) {
         restore(row);
         scene.erase(shape);
@@ -273,7 +286,7 @@ std::set<Shape*> surfaces(RE::Actor& actor, unsigned region)
     return result;
 }
 
-// Skin textures selected by the race can be tangent-space even when an armor
+// Skin textures selected by the NPC or race can be tangent-space even when an armor
 // mesh requests model-space normals. Change only our private lighting clone.
 std::set<Shape*> tangentCorrections(RE::Actor& actor)
 {
@@ -281,7 +294,9 @@ std::set<Shape*> tangentCorrections(RE::Actor& actor)
     auto* npc=actor.GetActorBase();
     auto* race=actor.GetRace();
     if (!race && npc) race=npc->GetRace();
-    if (!race || !race->skin || !npc) return targets;
+    if (!race || race->IsDeleted() || !npc || npc->IsDeleted() || npc->GetSex()>=RE::SEXES::kTotal) return targets;
+    auto* skinArmor=baseSkin(npc->skin,race->skin);
+    if (!skinArmor) return targets;
     const auto female=npc->GetSex()==RE::SEXES::kFemale;
     std::set<Object*> visited;
     for (bool first : {false,true}) {
@@ -294,13 +309,14 @@ std::set<Shape*> tangentCorrections(RE::Actor& actor)
                 !biped.accepts(part) || !visited.insert(root).second) continue;
             RE::BGSTextureSet* textures{};
             const auto mask=part.addon->GetSlotMask().underlying();
-            for (auto* addon:race->skin->armorAddons) {
-                if (addon && (mask & addon->GetSlotMask().underlying()) && addon->IsValidRace(race)) {
+            for (auto* addon:skinArmor->armorAddons) {
+                if (addon && !addon->IsDeleted() && (mask & addon->GetSlotMask().underlying()) && addon->IsValidRace(race)) {
                     textures=addon->skinTextures[female ? 1 : 0];
                     break;
                 }
             }
-            if (!textures || textures->flags.any(RE::BGSTextureSet::Flag::kHasModelSpaceNormalMap)) continue;
+            if (!textures || textures->IsDeleted() ||
+                textures->flags.any(RE::BGSTextureSet::Flag::kHasModelSpaceNormalMap)) continue;
             visit(root,{},[&](Shape* shape) {
                 auto* light=shader::lighting(shape);
                 if (!light) return;
@@ -415,8 +431,10 @@ void refreshVisuals(Ref ref, const AppearanceData& data,Regions regionsToUpdate=
 Armor currentSkin(RE::Actor& actor,std::uint32_t mask)
 {
     auto* base=actor.GetActorBase();
+    if (base && base->IsDeleted()) base=nullptr;
     auto* race=actor.GetRace();
     if (!race && base) race=base->GetRace();
+    if (race && race->IsDeleted()) race=nullptr;
     auto* changes=actor.GetInventoryChanges(true);
     static constexpr std::array<RE::InventoryEntryData*,0> none{};
     auto* npcSkin=base ? base->skin : nullptr;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "orm/AppearanceData.h"
+#include "orm/MenuData.h"
 #include <functional>
 #include <cmath>
 #include <limits>
@@ -84,6 +85,37 @@ std::optional<Property> liveProperty(Object* root,const Target& t,std::uint16_t 
     return {};
 }
 
+// First-person geometry is player-only and has no independent FaceGen head.
+inline constexpr bool skinView(bool player,bool first,int region)
+{
+    return region>=0 && region<4 && (!first || (player && region!=3));
+}
+
+// Keep the original TXST indices, including the reserved ninth entry.
+// A runtime replacement may supply a named image without a source path.
+template<class Named>
+bool completeSkinTextures(std::array<std::string,9>& slots,Named named)
+{
+    bool found{};
+    for (unsigned i=0;i<slots.size();++i) {
+        auto& path=slots[i];
+        if (!path.empty() && !menu::texture(path)) path.clear();
+        if (path.empty()) {
+            const auto fallback=named(i);
+            if (!fallback.empty() && menu::texture(fallback)) path=fallback;
+        }
+        if (!path.empty()) found=true;
+    }
+    return found;
+}
+
+template<class Armor>
+Armor* baseSkin(Armor* npc,Armor* race)
+{
+    if (npc && !npc->IsDeleted()) return npc;
+    return race && !race->IsDeleted() ? race : nullptr;
+}
+
 // The first worn item covering any requested slot precedes the NPC's skin.
 // The race skin is a last resort, including for a templated NPC.
 template<class Armor,class Inventory>
@@ -92,10 +124,10 @@ Armor* skinForRead(std::uint32_t slots,Inventory& worn,Armor* base,Armor* race)
     for (auto* entry:worn) {
         if (!entry || !entry->object || !entry->extraLists) continue;
         auto* armor=entry->object->template As<Armor>();
-        if (!armor || !(armor->GetSlotMask().underlying() & slots)) continue;
+        if (!armor || armor->IsDeleted() || !(armor->GetSlotMask().underlying() & slots)) continue;
         for (auto* extra:*entry->extraLists) if (extra && extra->GetWorn()) return armor;
     }
-    return base ? base : race;
+    return baseSkin(base,race);
 }
 
 // Papyrus permits numeric getters to read any of the three numeric variants.

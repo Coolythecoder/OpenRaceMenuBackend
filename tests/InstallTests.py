@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 import struct
 import sys
+import zlib
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_install import FRONTEND, RUNTIME, MASTERS, check, masters
+from check_install import FRONTEND, RUNTIME, MASTERS, check, masters, presentation_only
 from fomod import build_installer, installer_name
 
 
@@ -314,6 +315,81 @@ def editor_test(root, data):
     put(data / "Interface/openrm/mesheditor.swf")
 
 
+def reskin_test(root):
+    from unittest.mock import patch
+
+    def tag(code, data=b""):
+        if len(data) < 63:
+            return struct.pack("<H", code << 6 | len(data)) + data
+        return struct.pack("<HI", code << 6 | 63, len(data)) + data
+
+    def movie(tags, compressed=False):
+        body = b"\x08\0" + struct.pack("<HH", 24 << 8, 1) + tags + tag(1) + tag(0)
+        return ((b"CWS" if compressed else b"FWS") + struct.pack("<BI", 10, len(body) + 8)
+                + (zlib.compress(body) if compressed else body))
+
+    # One frame with an RGB shape, an RGBA gradient, a bitmap and a nested sprite.
+    blue = b"\x10\x20\xff"
+    red = b"\xff\x20\x10"
+    rect = b"\x08\0"
+    shape = b"\x01\0" + rect + b"\x01\0" + blue + b"\0\x10\0"
+    gradient = (b"\x02\0" + rect + b"\x01\x10\0\x02\0" + blue + b"\xff\xff" +
+                red + b"\xff\0\x10\0")
+    bitmap = struct.pack("<HBHH", 3, 5, 2, 1)
+    pixels = b"\xff" + blue + b"\xff" + red
+    sprite = struct.pack("<HH", 4, 1) + tag(12, b"\x06\0") + tag(1) + tag(0)
+    placed = tag(26, b"\x02\x01\0\x01\0")
+    action = tag(12, b"\x06" * 65 + b"\0")
+    common = tag(9, blue) + tag(2, shape) + tag(32, gradient)
+    tail = tag(39, sprite) + placed + action
+    image = tag(36, bitmap + zlib.compress(pixels))
+    source = movie(common + image + tail, True)
+    changed = movie(common.replace(blue, red) + tag(36, bitmap + zlib.compress(pixels[::-1])) + tail)
+    assert presentation_only(source, changed)
+    assert presentation_only(source, movie(common + image + tail))
+    assert presentation_only(source, movie(common.replace(blue, red) + image + tail, True))
+    for other in (
+            b"bad", b"ZWS" + source[3:], source + b"trailer", source[:-1], source[:9] + b"broken",
+            source[:4] + struct.pack("<I", 64 << 20) + source[8:],
+            source[:4] + struct.pack("<I", 12) + source[8:], changed[:12] + b"\x02" + changed[13:],
+            movie(common + image + tail + tag(1)), movie(common + image + placed + action),
+            movie(common + image + tail.replace(placed, tag(26, b"\x02\x02\0\x01\0"))),
+            movie(common + image + tail.replace(action, tag(12, b"\x07" * 65 + b"\0"))),
+            movie(common + image + tail.replace(sprite, sprite.replace(b"\x06", b"\x07"))),
+            movie(common.replace(shape, shape[:-1] + b"\x01") + image + tail),
+            movie(common.replace(shape, b"\x02" + shape[1:]) + image + tail),
+            movie(common.replace(gradient, gradient.replace(b"\x02\0" + blue, b"\x02\x80" + blue)) + image + tail),
+            movie(common + tag(36, bitmap + zlib.compress(pixels * 10)) + tail),
+            movie(common + tag(36, bitmap + b"invalid") + tail),
+            movie(common + tag(36, bitmap + zlib.compress(pixels) + b"trailing") + tail),
+            movie(common + tag(36, bitmap + zlib.compress(pixels)) + tail[:-1]),
+            movie(struct.pack("<HI", 2 << 6 | 63, 0xffffffff))):
+        assert not presentation_only(source, other)
+
+    data = root / "Data"
+    reference = root / "ui.zip"
+    for name in RUNTIME:
+        put(data / name)
+    with ZipFile(reference, "w") as archive:
+        for name in FRONTEND:
+            contents = source if name.endswith(".swf") else b"test"
+            archive.writestr(name, contents)
+            put(data / name, contents)
+    put(data / FRONTEND[0], changed)
+    put(data / "Interface/openrm/skin.ini", b"[Colors]\n")
+    with ZipFile(reference) as archive:
+        assert check(data, frontend=archive).errors  # Unknown reference never permits a reskin.
+        trusted = hashlib.sha256(hashlib.sha256(source).digest() * 10).hexdigest()
+        with patch("check_install.MOVIES_101", trusted):
+            before = snapshot(root)
+            result = check(data, frontend=archive)
+            assert not result.errors and result.matched == 20 and snapshot(root) == before
+            assert any("reskin" in w for w in result.warnings)
+            assert any("skin.ini" in note for note in result.notes)
+            put(data / FRONTEND[0], movie(common + image + tail.replace(action, b"")))
+            assert check(data, frontend=archive).errors
+
+
 def frontend_test(root, data):
     from unittest.mock import patch
 
@@ -469,6 +545,7 @@ def main():
         editor_test(root, data)
         exchange_test(root, data)
         frontend_test(root, data)
+        reskin_test(root / "reskin")
         for name in FRONTEND:
             put(data / name)
         put(data / "Test.esp", plugin("Skyrim.esm", "RACEmenu.ESP"))

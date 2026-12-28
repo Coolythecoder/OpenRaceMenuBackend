@@ -11,6 +11,8 @@
 #include "Visuals.h"
 #include "OverlayScene.h"
 #include "orm/MenuData.h"
+#include "orm/PanelTints.h"
+#include "../companion/SkinIni.h"
 #include "orm/QuestAppearance.h"
 #include "Resources.h"
 
@@ -200,6 +202,7 @@ bool publishTints(RE::PlayerCharacter& player, bool textures, bool rebuild=false
         if (textures && mask->type == RE::TintMask::Type::kWarPaint) paints.add(value.texture);
     }
     if (auto* data=RE::TESDataHandler::GetSingleton(); textures && data) {
+        visuals::collectMakeup();
         using Layer=RE::TESRace::FaceRelatedData::TintAsset::TintLayer;
         for (const auto* race : data->GetFormArray<RE::TESRace>()) {
             if (!race || race->IsDeleted() || !race->GetPlayable()) continue;
@@ -556,6 +559,32 @@ namespace {
 menu::EditorDelivery delivery;
 menu::WarpaintDelivery warpaintDelivery;
 
+void applyPanelTints(RE::GFxMovieView& movie,std::uint64_t current)
+try {
+    // Called exclusively from the existing UI task. Cache only values,
+    // never hold a Scaleform object across movie destruction.
+    static std::optional<std::uint64_t> loaded;
+    static menu::PanelTints palette;
+    if (loaded!=current) {
+        palette={};
+        loaded=current;
+        orm::skin::read(gameRoot()/"Data/Interface/openrm/skin.ini",
+            [](auto section,auto key,auto value) {palette.setting(section,key,value);});
+    }
+    palette.pending([&](const char* clip,const auto& rgb) {
+        const auto path=std::string("_root.OpenRaceMenu.ui.")+clip;
+        RE::GFxValue panel;
+        if (!movie.GetVariable(&panel,path.c_str()) || !panel.IsDisplayObject()) return false;
+        RE::GRenderer::Cxform transform;
+        if (!panel.GetCxform(&transform)) return false;
+        for (std::size_t i=0;i<rgb.size();++i) {
+            transform.matrix[i][RE::GRenderer::Cxform::kMult]*=rgb[i];
+            transform.matrix[i][RE::GRenderer::Cxform::kAdd]*=rgb[i];
+        }
+        return panel.SetCxform(transform);
+    });
+} catch (...) {SKSE::log::warn("Skipped optional editor panel tints");}
+
 void reportDelivery(std::uint64_t expected,std::string_view method,bool success)
 {
     using Event=menu::EditorDelivery::Event;
@@ -623,6 +652,7 @@ void sendMenu(std::string method, std::vector<std::string> rows, MenuRows mode)
         const auto menu = ui->GetMenu<RE::RaceSexMenu>();
         auto* movie = menu ? menu->uiMovie.get() : nullptr;
         if (!movie || session != expected) return;
+        if (method=="RSM_AddTints" || method=="RSM_AddSliders") applyPanelTints(*movie,expected);
         const auto path = "_root.RaceSexMenuBaseInstance.RaceSexPanelsInstance." + method;
         const auto start=nowMs();
         const auto total=rows.size();

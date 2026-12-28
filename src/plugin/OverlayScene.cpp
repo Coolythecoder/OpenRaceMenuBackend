@@ -2,6 +2,7 @@
 #include "GameQueue.h"
 #include "OverlayScene.h"
 #include "EquipmentView.h"
+#include "NativeTints.h"
 #include "VisualOwners.h"
 #include "FaceRuntime.h"
 #include "Resources.h"
@@ -494,6 +495,35 @@ bool onMain()
 bool marked(Shape* mesh)
 {
     return mesh && (mesh->GetExtraData(marker) || overlay(mesh->name.c_str()));
+}
+
+std::optional<TexturePaths> skinTextures(RE::Actor* actor,bool first,int region)
+{
+    if (!onMain() || !actor || !actor->GetFormID() || actor->IsDeleted() ||
+        !skinView(actor->IsPlayerRef(),first,region) || !actor->Get3D(first)) return {};
+    auto* npc=actor->GetActorBase();
+    if (!npc || npc->IsDeleted()) return {};
+    // Use the currently attached skin donor, even if overlays are disabled.
+    // Never return a decal, a foreign character's geometry or a template.
+    auto* mesh=surface(*actor,first,static_cast<unsigned>(region));
+    if (!mesh || marked(mesh) || !localObject(actor,mesh)) return {};
+    auto* light=shader::lighting(mesh);
+    if (!light) return {};
+    auto& material=*static_cast<RE::BSLightingShaderMaterialBase*>(light->material);
+    auto result=paths(*mesh,nullptr);
+    const bool face=material.GetFeature()==Feature::kFaceGen;
+    if (!face && material.GetFeature()!=Feature::kFaceGenRGBTint) return {};
+    const auto named=[&](unsigned slot)->std::string {
+        // GameTexture uses rendering channels. On RGB tint materials the
+        // rim-lighting image is channel 2 but occupies TXST slot 3.
+        if (!face && slot==2) return {};
+        const int channel=!face && slot==3 ? 2 : static_cast<int>(slot);
+        const auto image=items::textureFor(material,channel);
+        if (!image || image->name.empty()) return {};
+        return image->name.c_str();
+    };
+    if (!completeSkinTextures(result,named)) return {};
+    return result;
 }
 
 bool contains(Ref ref,std::string_view name,bool first)

@@ -1,6 +1,6 @@
 # DDNG and Poser Hotkeys Plus
 
-Use **Filename compatibility for DDNG / Poser Hotkeys Plus** in the main OpenRaceMenuBackend 1.2.3 FOMOD. Pick the entry matching your Skyrim executable. This one choice covers both filename checks. Each mod keeps its own original scripts and requirements.
+Use **Filename compatibility for DDNG / Poser Hotkeys Plus** in the main OpenRaceMenuBackend 1.2.4 FOMOD. Pick the entry matching your Skyrim executable. This one choice covers both filename checks. Each mod keeps its own original scripts and requirements.
 
 ## Install or upgrade
 

@@ -79,8 +79,8 @@ def main():
         build_sdk(candidates, version)
         notes.append("## Native client SDK\n\nThe SE example compiled and passed the SKSE loader checks. "
                      "A separate C++ client exercised the production export with simulated game objects.\n\n")
-        notes.append("## Combined FOMOD\n\nStandard and filename compatibility on both runtimes, with and without masters, "
-                     "matched the corresponding packages and compiled bridges byte for byte.\n\n")
+        notes.append("## Combined FOMOD\n\nAll 16 combinations of runtime, bridge, masters and optional Frost skin "
+                     "matched the packages, compiled bridges and theme file byte for byte.\n\n")
     report = candidates / (name + "-tests.md")
     report.write_text(f"# OpenRaceMenuBackend {version} offline tests\n\n" + "".join(notes) +
                       "All ZIPs passed the package checks. "

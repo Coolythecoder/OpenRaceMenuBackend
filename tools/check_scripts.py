@@ -7,7 +7,8 @@ from pathlib import Path
 from papyrus import Script, check, hierarchy, lookup
 
 NAMES = ('CharGen', 'NiOverride', 'RaceMenuBase', 'RaceMenu', 'RaceMenuLoad', 'RaceMenuPlugin')
-EXTENSIONS = {'orminverse', 'ormmenuaction', 'ormpaintrows', 'ormrecoverquest', 'ormmenulabels'}
+EXTENSIONS = {'orminverse', 'ormmenuaction', 'ormpaintrows', 'ormrecoverquest', 'ormmenulabels',
+              'ormrequestpaints', 'ormpaintrevision', 'ormgetpaints', 'ormrecordpaints', 'ormgetskintextures'}
 # Normalized native method names, return and parameter types, flags and
 # argument names from an independently inspected 0.5.0.0 script set.
 NATIVE = {

@@ -28,6 +28,8 @@ void applyObject(Ref ref, RE::NiAVObject* object, std::optional<bool> first, Arm
     Kind kind=Kind::node,std::uint32_t mask=0);
 void publish(RE::Actor& actor);
 void resetPaintCatalog();
+IPluginInterface& paintLibrary();
+void collectMakeup();
 bool change(RE::Actor& actor, std::string_view event, std::string_view text, float value);
 bool registerScaleform(RE::GFxMovieView*, RE::GFxValue*);
 bool registerScripts(RE::BSScript::IVirtualMachine* vm);

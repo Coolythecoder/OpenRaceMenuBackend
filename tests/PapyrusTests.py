@@ -85,6 +85,9 @@ class World:
             return args[0]
         elif name == 'ormpaintrows':
             return [x for x in args[1] if x]
+        elif name == 'ormrecordpaints':
+            assert target == 'chargen' and args[0] is self.quest
+            assert 0 <= args[1] <= 4 and isinstance(args[2], list) and 0 <= args[3] <= 16777215
         elif name in ('ormmenuaction', 'applynodeoverrides', 'ormrecoverquest'):
             return None
         else:
@@ -106,6 +109,7 @@ def version_tests(scripts):
     assert Host(scripts, 'RaceMenuBase', world).call('GetScriptVersionRelease') == 7
     # An older compatibility level preserves the declaration and can still block a client.
     ni = scripts['nioverride']
+    assert ni.methods['ormgetskintextures'] == ('string[]', ['actor', 'bool', 'int'], 3)
     old = Script(ni.path, ni.raw, instructions=True)
     old.instructions['', 'getscriptversion'] = [(26, [6])]
     previous = {**scripts, 'nioverride': old}
@@ -265,6 +269,71 @@ def late_addon_tests(scripts):
         assert len(world.output['RSM_AddBodyPaints']) == 2
 
 
+def paint_discovery_tests(scripts):
+    methods = scripts['chargen'].methods
+    assert methods['ormrequestpaints'] == ('bool', [], 3)
+    assert methods['ormpaintrevision'] == ('int', [], 3)
+    assert methods['ormgetpaints'] == ('string[]', ['int', 'int'], 3)
+    assert methods['ormrecordpaints'] == ('none', ['quest', 'int', 'string[]', 'int'], 3)
+    request = 'ORM_RequestPaints'
+    world = World()
+    quest = world.quest = Host(scripts, 'RaceMenu', world)
+    quest.call('OnInit')
+    assert request in world.events
+    world.invoke(request, value=11.)
+    world.invoke('RSMDT_SendMenuName', 'External Menu')
+    world.menu = {'External Menu'}
+    world.invoke(request, value=12.)
+    world.menu = {'RaceSex Menu'}
+    world.invoke(request, value=13.)
+    assert not world.args('ormrecordpaints')
+    quest.call('OnGameReload')
+    world.menu.clear()
+    for bad in (0., -1., 1.5, 16777216., float('nan')):
+        world.invoke(request, value=bad)
+    assert not world.args('ormrecordpaints')
+    quest.fields.update(paintrows=['stale;;invalid.dds'], paintcount=1, paintregion=2)
+    quest.methods.clear()
+    world.calls.clear()
+    world.invoke(request, value=16777215.)
+    batches = world.args('ormrecordpaints')
+    assert [(r, ticket) for _, r, rows, ticket in batches] == [(r, 16777215) for r in range(4)]
+    assert all([x for x in rows if x] == [r'Default;;Actors\Character\Overlays\Default.dds']
+               for _, _, rows, _ in batches)
+    assert not world.output and not world.args('ormpaintrows')
+    assert not any(n in ('onsliderrequest', 'oncategoryrequest', 'oninitializemenu') for _, n in quest.methods)
+    assert not any(call[1] in ('getplayer', 'getrace', 'getactorbase', 'getsex') for call in world.calls)
+    assert all(not quest.fields[f] for f in ('ormpaintticket', 'building', 'paintrows', 'paintcount'))
+    # A save made during a request cannot leave the next session in capture mode.
+    quest.fields.update(ormpaintticket=17, building=True, paintrows=['stale'], paintcount=1)
+    quest.call('OnGameReload')
+    world.calls.clear()
+    world.invoke('RSM_Initialized')
+    assert [ticket for *_, ticket in world.args('ormrecordpaints')] == [0] * 4
+    assert len(world.output['RSM_AddBodyPaints']) == 1
+
+    class Opening(World):
+        def __call__(self, target, name, *args):
+            result = super().__call__(target, name, *args)
+            if name == 'ormrecordpaints' and len(self.args(name)) == 1:
+                self.invoke(request, value=19.)
+                self.menu.add('RaceSex Menu')
+                self.invoke('RSM_CategoriesInitialized')
+                self.invoke(open_event)
+                assert not self.output
+            return result
+
+    for open_event in ('RSM_Initialized', 'RSM_Reinitialized'):
+        world = Opening()
+        quest = world.quest = Host(scripts, 'RaceMenu', world)
+        quest.call('OnInit')
+        world.menu.clear()
+        world.invoke(request, value=18.)
+        assert [ticket for *_, ticket in world.args('ormrecordpaints')] == [18] * 4 + [0] * 4
+        assert len(world.output['RSM_AddBodyPaints']) == 1
+        assert quest.methods.count(('racemenubase', 'onsliderrequest')) == 1
+
+
 def menu_tests(scripts):
     world = World()
     main = world.quest = Host(scripts, 'RaceMenu', world)
@@ -365,6 +434,7 @@ if __name__ == '__main__':
     version_tests(scripts)
     quest_tests(scripts)
     menu_label_tests(scripts)
+    paint_discovery_tests(scripts)
     late_addon_tests(scripts)
     menu_tests(scripts)
     wrapper_tests(scripts)

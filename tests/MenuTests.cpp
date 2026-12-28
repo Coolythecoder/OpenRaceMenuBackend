@@ -1,9 +1,34 @@
 #include "orm/MenuData.h"
+#include "orm/PanelTints.h"
 #include "orm/PresetRefresh.h"
 #include "orm/EditorEntry.h"
 #include "orm/QuestAppearance.h"
 
 namespace {
+bool panelTints()
+{
+    orm::menu::PanelTints theme;
+    theme.setting("paneltints","snavigation","#4080FF");
+    theme.setting("paneltints","snavigation","#xx0000");
+    theme.setting("paneltints","sbottom","#804040");
+    theme.setting("paneltints","sstatus","#0x0000");
+    theme.setting("other","stitle","#FFFFFF");
+    theme.setting("paneltints","sunknown","#000000");
+    bool valid=true;
+    int navigation{},bottom{};
+    auto apply=[&](std::string_view clip,const auto& rgb) {
+        if (clip=="navigation") {
+            ++navigation;
+            if (rgb[0]!=64.f/255.f || rgb[1]!=128.f/255.f || rgb[2]!=1.f) valid=false;
+        } else if (clip=="bottom") {
+            if (++bottom==1) return false;
+        } else valid=false;
+        return true;
+    };
+    for (int n=0;n<4;++n) theme.pending(apply);
+    return valid && navigation==1 && bottom==2;
+}
+
 bool delayedTints()
 {
     using namespace orm::menu;
@@ -212,6 +237,7 @@ int main()
 {
     using namespace orm::menu;
     if (!savedQuest()) return 11;
+    if (!panelTints()) return 23;
     if (!editorEntry()) return 21;
     if (!delayedTints()) return 22;
     using Signal=EditorDelivery::Event;

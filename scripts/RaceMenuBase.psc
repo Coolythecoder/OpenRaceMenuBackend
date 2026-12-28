@@ -32,6 +32,7 @@ String eventPrefix
 String[] paintRows
 Int paintCount
 Int paintRegion
+Int ormPaintTicket
 String[] _categories
 Int categoryCount
 Bool collecting
@@ -113,6 +114,7 @@ EndFunction
 Function RegisterEvents()
     RegisterForMenu(RACESEX_MENU)
     Subscribe("RSM")
+    RegisterForModEvent("ORM_RequestPaints", "ORMCollectPaints")
     RegisterForModEvent("RSM_RaceChanged", "ORMRace")
     RegisterForModEvent("RSM_PresetLoaded", "ORMPreset")
     RegisterForModEvent("RSMDT_SendPrefix", "OnReceivePrefix")
@@ -129,6 +131,7 @@ Function ResetBuffers()
     _categories = None
     categoryCount = 0
     paintCount = 0
+    ormPaintTicket = 0
     count = 0
     prepared = False
     ormSentInitialRows = False
@@ -186,7 +189,54 @@ Event OnMenuClose(String menuName)
     EndIf
 EndEvent
 
+; SKSE mod-event callback. Run just the paint hooks, without changing the
+; selected actor, opening a movie or requesting sliders. A reload invalidates
+; the in-flight pass. Menu initialization received during it is replayed below.
+Function ORMCollectPaints(String eventName, String strArg, Float numArg, Form formArg)
+    If eventName != "ORM_RequestPaints" || !(numArg >= 1.0 && numArg <= 16777215.0)
+        Return
+    EndIf
+    Int ticket = numArg As Int
+    If numArg != (ticket As Float) || _targetMenu == "" || UI.IsMenuOpen(RACESEX_MENU) || UI.IsMenuOpen(_targetMenu)
+        Return
+    EndIf
+    If building || collecting || ormPaintTicket != 0
+        Return
+    EndIf
+    ormPaintTicket = ticket
+    building = True
+    repeatRequest = False
+    paintRows = None
+    paintCount = 0
+    OnWarpaintRequest()
+    If ormPaintTicket == ticket
+        OnBodyPaintRequest()
+    EndIf
+    If ormPaintTicket == ticket
+        OnHandPaintRequest()
+    EndIf
+    If ormPaintTicket == ticket
+        OnFeetPaintRequest()
+    EndIf
+    If ormPaintTicket == ticket
+        OnFacePaintRequest()
+    EndIf
+    If ormPaintTicket == ticket
+        FlushBuffer(BUFFER_TEXTURES)
+    EndIf
+    If ormPaintTicket == ticket
+        ormPaintTicket = 0
+        building = False
+        If repeatRequest && UI.IsMenuOpen(_targetMenu)
+            BuildRows()
+        EndIf
+    EndIf
+EndFunction
+
 Function RequestData(Int flags)
+    If ormPaintTicket != 0
+        Return
+    EndIf
     If !_targetActor || !_targetActorBase || !UI.IsMenuOpen(_targetMenu)
         Return
     EndIf
@@ -246,6 +296,10 @@ Event OnMenuInitialized(String eventName, String strArg, Float numArg, Form form
 EndEvent
 
 Event OnMenuReinitialized(String eventName, String strArg, Float numArg, Form formArg)
+    If ormPaintTicket != 0
+        repeatRequest = True
+        Return
+    EndIf
     If ORMCaughtUp(eventName)
         Return
     EndIf
@@ -331,6 +385,9 @@ Event ORMPreset(String topic, String text, Float value, Form sender)
 EndEvent
 
 Function AddCategory(String keyName, String name, Int priority = 0)
+    If ormPaintTicket != 0
+        Return
+    EndIf
     String row = keyName + ";;" + name + ";;" + priority
     If !collecting
         String[] single = New String[1]
@@ -350,13 +407,13 @@ Function AddCategory(String keyName, String name, Int priority = 0)
 EndFunction
 
 Function AddCategories(String[] categories)
-    If categories && UI.IsMenuOpen(_targetMenu)
+    If ormPaintTicket == 0 && categories && UI.IsMenuOpen(_targetMenu)
         UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddCategories", CharGen.ORMMenuLabels(categories, True))
     EndIf
 EndFunction
 
 Function AddSliders(String[] sliders)
-    If sliders && UI.IsMenuOpen(_targetMenu)
+    If ormPaintTicket == 0 && sliders && UI.IsMenuOpen(_targetMenu)
         UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddSliders", CharGen.ORMMenuLabels(sliders, False))
     EndIf
 EndFunction
@@ -386,7 +443,7 @@ Function FlushBuffer(Int bufferType)
 EndFunction
 
 Function QueueRow(String row)
-    If !UI.IsMenuOpen(_targetMenu)
+    If ormPaintTicket != 0 || !UI.IsMenuOpen(_targetMenu)
         Return
     EndIf
     If !building
@@ -415,6 +472,9 @@ Function AddSliderEx(String name, String category_key, String callback, Float mi
 EndFunction
 
 Function SetSliderParameters(String callback, Float min, Float max, Float interval, Float position)
+    If ormPaintTicket != 0
+        Return
+    EndIf
     String[] row = New String[6]
     row[0] = callback
     row[1] = min As String
@@ -426,6 +486,9 @@ Function SetSliderParameters(String callback, Float min, Float max, Float interv
 EndFunction
 
 Function SetSliderParametersEx(String[] callback, Float[] min, Float[] max, Float[] interval, Float[] position, Int[] flags)
+    If ormPaintTicket != 0
+        Return
+    EndIf
     Int i = 0
     Int size = callback.Length
     If size > min.Length || size > max.Length || size > interval.Length || size > position.Length || size > flags.Length
@@ -451,8 +514,18 @@ Function SetSliderParametersEx(String[] callback, Float[] min, Float[] max, Floa
 EndFunction
 
 Function SendPaints(Int region, String[] rows)
-    If !rows || !UI.IsMenuOpen(_targetMenu)
+    If !rows
         Return
+    EndIf
+    If ormPaintTicket != 0
+        CharGen.ORMRecordPaints(Self, region, rows, ormPaintTicket)
+        Return
+    EndIf
+    If !UI.IsMenuOpen(_targetMenu)
+        Return
+    EndIf
+    If eventPrefix == "RSM" && _targetMenu == RACESEX_MENU
+        CharGen.ORMRecordPaints(Self, region, rows, 0)
     EndIf
     If region == 4
         UI.InvokeStringA(_targetMenu, _targetRoot + "RSM_AddWarpaints", CharGen.ORMMenuLabels(rows, False))

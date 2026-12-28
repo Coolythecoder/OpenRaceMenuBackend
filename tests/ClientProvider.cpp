@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Offline fixture. Reuse the actual direct export, registry and six service
+// Offline fixture. Reuse the actual direct export, registry and seven service
 // providers with simulated game objects. Only the test executable loads it.
 #include "orm/NativeAPI.h"
+#include "orm/PaintLibrary.h"
 #include "interop/ServicesWire.h"
 #include "../src/plugin/DirectAPI.h"
 
@@ -23,6 +24,9 @@ extern "C" __declspec(dllexport) ServicesTrace* publishForTest()
         if (!api) return nullptr;
         services.provide(name,*api);
     }
+    static orm::paints::Library catalog([](std::uint32_t) {return true;});
+    if (!catalog.tint(0x1234,1,3,10,"Masks/Eyeliner.dds")) return nullptr;
+    services.provide("ORM_PaintCatalog",catalog);
     orm::plugin::publishDirect(services);
     return trace;
 }

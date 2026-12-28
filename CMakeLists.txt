@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(OpenRaceMenuBackend VERSION 1.2.3 LANGUAGES CXX)
+project(OpenRaceMenuBackend VERSION 1.2.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,7 +55,7 @@ endfunction()
 add_library(orm_core STATIC src/PresetFiles.cpp src/Camera.cpp src/Preset.cpp src/Configuration.cpp
     src/obm/Core.cpp src/obm/Shading.cpp src/obm/SkinStream.cpp src/obm/WeightPair.cpp
     src/NativeAPI.cpp src/AppearanceData.cpp src/AppearanceReader.cpp src/Legacy.cpp src/BodyGen.cpp
-    src/Face.cpp src/Materials.cpp src/OverlayProvider.cpp src/Dyes.cpp src/TintRules.cpp src/Sculpt.cpp src/Characters.cpp
+    src/Face.cpp src/Materials.cpp src/PaintLibrary.cpp src/OverlayProvider.cpp src/Dyes.cpp src/TintRules.cpp src/Sculpt.cpp src/Characters.cpp
     src/Commands.cpp src/ActorUpdates.cpp src/FormTags.cpp src/TransformRecords.cpp src/FaceAPI.cpp src/TintAPI.cpp src/Migration.cpp src/Restore.cpp src/AttachmentJobs.cpp src/LegacyAttachments.cpp src/Skeleton.cpp)
 target_include_directories(orm_core PUBLIC include)
 target_link_libraries(orm_core PRIVATE nlohmann_json::nlohmann_json tinyxml2::tinyxml2)
@@ -78,7 +78,7 @@ if(BUILD_TESTING)
     target_link_libraries(MorphAssetCheck PRIVATE orm_core)
     add_executable(FaceAssetCheck tools/FaceAssetCheck.cpp)
     target_link_libraries(FaceAssetCheck PRIVATE orm_core)
-    foreach(test IN ITEMS Camera OBodyPreview PresetFiles Sliders Preset Appearance AppearanceReader Preview BodyCore BodyCache BodyShading SkinStream NativeAPI ActorUpdates ActorWork GameTask GameQueue TransformRecords BodyGen Face HeadParts Menu Materials PaintLoad Dyes Sculpt Characters Commands FaceAPI Migration Restore PluginOrder AttachmentJobs LegacyAttachments LatentStack Skeleton SkeletonScene Configuration MovieContract)
+    foreach(test IN ITEMS Camera OBodyPreview PresetFiles Sliders Preset Appearance AppearanceReader Preview BodyCore BodyCache BodyShading SkinStream NativeAPI ActorUpdates ActorWork GameTask GameQueue TransformRecords BodyGen Face HeadParts Menu Materials PaintLibrary PaintLoad Dyes Sculpt Characters Commands FaceAPI Migration Restore PluginOrder AttachmentJobs LegacyAttachments LatentStack Skeleton SkeletonScene Configuration MovieContract)
         add_executable(${test}Tests tests/${test}Tests.cpp)
         target_link_libraries(${test}Tests PRIVATE orm_core)
         orm_warnings(${test}Tests)

@@ -38,12 +38,19 @@
             </plugin>
           </plugins>
         </group>
-        <group name="Optional compatibility files" type="SelectAny">
+        <group name="Optional files" type="SelectAny">
           <plugins order="Explicit">
             <plugin name="RaceMenu.esp and RaceMenuPlugin.esp">
               <description>Leave unchecked for OBody NG alone or if you already have the backend masters installed separately. Select for mods or saves that need these masters or for the node-scale quest. Keep the same plugins enabled in their original order on existing saves. Disable original RaceMenu and its archives.</description>
               <files>
                 <folder source="Masters" destination="" />
+              </files>
+              <typeDescriptor><type name="Optional" /></typeDescriptor>
+            </plugin>
+            <plugin name="Frost - OpenRaceMenu interface skin">
+              <description>Optional cool blue panels, square swatches and a matching thumbnail palette. Installs only Interface/openrm/skin.ini. Leave unchecked for the default look or if you use a different theme. Keep OpenRaceMenu 1.0.1 installed. Character skin textures are separate and work without this option.</description>
+              <files>
+                <folder source="Frost" destination="" />
               </files>
               <typeDescriptor><type name="Optional" /></typeDescriptor>
             </plugin>

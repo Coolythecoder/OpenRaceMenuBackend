@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.4
+
+- Expose a versioned native paint catalog and paged Papyrus lookup. Collect from multiple RaceMenuBase add-ons outside the editor on request. Include playable race makeup by tint type, sex and index.
+- Read optional `Interface/openrm/skin.ini` settings for the editor and previews. Include the optional Frost skin. Recognize supported color and bitmap edits in the installation checker.
+- Use the NPC's selected skin and private texture sets in normal-map correction. Read live skin paths with `NiOverride.ORMGetSkinTextures`.
+
 ## 1.2.3
 
 - Added a choice of Standard or Filename compatibility for each runtime in the combined installer. The latter supplies the native `skee` bridge as `skee64.dll` for the DDNG and Poser Hotkeys Plus checks. No separate script patch is needed.

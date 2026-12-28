@@ -270,11 +270,11 @@ def audit_surface(ref, entries):
     source = '\n'.join(re.sub(r'//[^\n]*|/\*[\s\S]*?\*/', '', read(p)) for p in paths)
     check_names('Original providers', registrations(source, 'Native'), API.keys())
     plugin = read(PROJECT/'src/plugin/Plugin.cpp')
-    check_names('Backend providers', re.findall(r'\bservices\.provide\("([^"]+)"', plugin), API.keys())
+    check_names('Backend providers', re.findall(r'\bservices\.provide\("([^"]+)"', plugin), [*API, "ORM_PaintCatalog"])
     sdk = read(PROJECT/'include/orm/Client.h')
     requests = re.findall(r'\bservice<[\w:]+>\{"(\w+)",\s*(\d+)\}', sdk)
     check_names('Direct SDK versions', [(name,int(version)) for name,version in requests],
-                [(name,entry[0]) for name,entry in API.items()])
+                [(name,entry[0]) for name,entry in API.items()] + [("ORM_PaintCatalog", 1)])
     check_names('Original Papyrus', registrations(source, 'Papyrus'),
                 [(e.name, e.owner) for e in entries if e.kind == 'Papyrus'])
     check_names('Original Scaleform', registrations(source, 'Scaleform'),

@@ -11,6 +11,12 @@ namespace {
 using Messages = SKSE::MessagingInterface;
 std::atomic<IBodyMorphInterface*> body{};  // Borrowed for the lifetime of the provider.
 
+bool countOverlays(void* context, const orm::api::PaintEntry* entry) noexcept
+{
+    if (entry->kind >= 256 && entry->kind <= 259) ++*static_cast<std::uint32_t*>(context);
+    return true;
+}
+
 bool supported(const SKSE::QueryInterface* skse)
 {
     return skse && !skse->IsEditor() && skse->RuntimeVersion() == REL::Version{1, 5, 97, 0} &&
@@ -29,11 +35,20 @@ void onMessage(Messages::Message* message)
     if (message->type != Messages::kPostLoadGame || !message->data) return;
     auto* api = body.load();
     auto* tasks = SKSE::GetTaskInterface();
-    if (!api || !tasks) return;
+    if (!tasks) return;
     tasks->AddTask([api] {
-        // Resolve the current player here. Never retain actor pointers across loads.
         const auto* main = RE::Main::GetSingleton();
         if (!main || main->threadID != REX::W32::GetCurrentThreadId() || main->GetRuntimeData().quitGame) return;
+        // Read registrations already collected in this world. An empty snapshot is valid.
+        if (auto* catalog = orm::api::connect().get<orm::api::PaintCatalog>()) {
+            std::uint32_t overlays{};
+            if (catalog->Visit(&overlays, countOverlays)) {
+                REX::W32::OutputDebugStringA(overlays ? "ORMExample: Found overlay registrations.\n" :
+                                                        "ORMExample: No overlay registrations yet.\n");
+            }
+        }
+        // Resolve the current player here. Never retain actor pointers across loads.
+        if (!api) return;
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player || player->IsDeleted()) return;
         [[maybe_unused]] const bool hasMorphs = api->HasMorphs(player);

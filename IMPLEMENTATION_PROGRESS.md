@@ -9,6 +9,12 @@ The audit began with 0.8.0. Comparison with its archived source found no missing
 
 On 21 December 2026 a Skyrim 1.7.104 and SKSE 2.3.1 session with matching Build 8 files recorded a native BodyMorph v5 connection for OBody, player mesh updates, preset load, node-scale slider registration, a seven-part Sculpt session and a subsequent co-save. The optional masters were active and a separately repacked copy of the RaceMenu assets was present. The original mod had been uninstalled. That run cannot establish independence from the original assets. See [runtime evidence](RUNTIME_TESTS.md#archive-provenance).
 
+## 1.2.4 paints and reskins
+
+The new ORM_PaintCatalog v1 service shares a bounded registry with CharGen. Ordinary menu submissions and optional ORM_RequestPaints callbacks feed the same catalog. It keeps extended texture channels and quest IDs. Race entries identify sex, tint type and layer index. Snapshot visitors run outside the registry lock. The editor retains its separate selection state. Reverting the world clears the catalog. No co-save records changed.
+
+The companion reads optional skin settings after the normal OpenRaceMenu preferences. The backend reads panel tints on the UI task and tracks each successful panel per movie. Frost adds one optional INI. Character materials respect NPC skin priority and a private texture set's normal space. NiOverride can return the active shape's named texture paths. See [validation and remaining tests](RUNTIME_TESTS.md#124-paints-and-reskins).
+
 ## 1.2.3 DDNG and Poser Hotkeys Plus
 
 The FOMOD selects one build of `NativeBridge.cpp`. Both retain the SKSE name `skee` and the SKEE import handler. The optional build exports a versioned record with a runtime identifier and readiness flag. The backend checks that record before activating alongside `skee64.dll`. Optional early registration can resume when the bridge loads second. A conflicting file left after a failed load blocks activation at post-load. The installer checker verifies the chosen DLLs against the same package. [Offline probes and live checklist](RUNTIME_TESTS.md#123-ddng-and-poser-hotkeys-plus).

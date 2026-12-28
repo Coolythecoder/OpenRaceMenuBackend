@@ -41,8 +41,42 @@ The example in `Example.cpp` demonstrates the SKSE query and load exports, a lis
 | Command | `ICommandInterface` | 0 |
 | FaceMorph | `orm::interop::FaceMorphs` | 2 |
 | TintMask | `orm::interop::TintMaskInterface` | 0 |
+| ORM_PaintCatalog | `orm::api::PaintCatalog` | 1 |
 
 Include `<orm/TintMaskInterface.h>` for TintMask. Only Command depends on the console slot being available. Always check every returned pointer. The names and signatures in `orm/interop/IPluginInterface.h` follow the pinned SKEE ABI. Include this copy once. Avoid combining duplicate declarations from another SDK in the same translation unit.
+
+## Discover tattoos, overlays and makeup
+
+**OpenRaceMenuBackend 1.2.4 or later** exposes `ORM_PaintCatalog` through the direct C++ API. Older backends return a null pointer for this service. The catalog collects registrations during normal character editor use. A snapshot immediately after loading a save may be empty. The example plugin reads the current snapshot without asking quests for new data.
+
+```cpp
+// Call on the game thread after loading a save.
+bool countBodyPaints(std::uint32_t& count)
+{
+    auto* catalog = orm::api::connect().get<orm::api::PaintCatalog>();
+    if (!catalog) return false;
+    std::uint32_t rows{};
+    const auto visitor = [](void* context, const orm::api::PaintEntry* entry) noexcept {
+        if (entry->kind == 256) ++*static_cast<std::uint32_t*>(context);
+        return true;
+    };
+    if (!catalog->Visit(&rows, visitor)) return false;
+    count = rows;
+    return true;
+}
+```
+
+`Visit` enumerates a snapshot of registrations collected so far. It returns true on completion, including an empty snapshot or an early stop when the visitor returns false. Invalid arguments or a failed visit return false. The entry and both strings are borrowed only during the callback. Copy any values you need later and keep exceptions inside the visitor.
+
+| `PaintEntry` field | Meaning |
+| --- | --- |
+| `kind` | 256 body, 257 hands, 258 feet, 259 face overlay. Native face tints use 0 through 14 excluding 6 (skin tone). Warpaint is 7. |
+| `sourceFormID` | Form ID of the registering quest or race. Distinct sources may register the same texture. |
+| `sex`, `tintIndex` | Race mask sex and tint index. Both are -1 for quest registrations. |
+| `name` | Display name of the registration. |
+| `textures` | Original diffuse path or pipe-separated texture channels. Preserve channel positions, including `ignore` entries. A registration can point to a missing or unavailable texture. |
+
+For discovery before the editor opens, record `Revision()` and optionally call `Request()` on the game thread after a save has loaded, with the editor closed. Requests can be throttled. The backend sends an asynchronous SKSE mod event to bound quests. Responses can arrive at different times. Compare the positive 31-bit revision for inequality on later updates and visit again when it changes. Never block the game thread waiting for a final response. Registrations accumulate in the current world and clear on revert. Discard your cached results when changing worlds.
 
 ## Contract
 

@@ -37,6 +37,14 @@ int wmain(int argc, wchar_t** argv)
         REQUIRE(bridge::provider()==bridge::Provider::filename && query("BodyMorph",5));
     }
     auto* body = client.get<IBodyMorphInterface>();
+    auto* catalog=client.get<api::PaintCatalog>();
+    REQUIRE(catalog && !query("ORM_PaintCatalog",2) && catalog->Request());
+    bool visited{};
+    REQUIRE(catalog->Visit(&visited,[](void* target,const api::PaintEntry* row) noexcept {
+        *static_cast<bool*>(target)=row->sourceFormID==0x1234 && row->sex==1 && row->kind==3 &&
+            row->tintIndex==10 && std::string_view(row->textures)=="Masks/Eyeliner.dds";
+        return true;
+    }) && visited);
     REQUIRE(body && api::connect().get<IBodyMorphInterface>() == body);
     auto* ref = reinterpret_cast<RE::TESObjectREFR*>(0x14);
     body->SetMorph(ref,"Waist","SDK test",.375f);
@@ -62,6 +70,6 @@ int wmain(int argc, wchar_t** argv)
         REQUIRE(REX::W32::FreeLibrary(duplicate));
         REQUIRE(query("BodyMorph",5)==body);
     }
-    std::cout << "Direct client discovered six providers, rejected unavailable or wrong versions "
+    std::cout << "Direct client discovered seven providers, rejected unavailable or wrong versions "
                  "and round-tripped body and face morphs.\n";
 }

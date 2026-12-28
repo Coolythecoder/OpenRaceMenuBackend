@@ -16,6 +16,7 @@ namespace orm::plugin {
 using Subject = migration::Subject;
 
 std::uint64_t stateGeneration() noexcept;
+bool gameActive() noexcept;
 std::uint64_t playerPresetRevision() noexcept;
 void beginCameraSession(bool open);
 std::optional<camera::Request> captureEditorView(std::uintptr_t root);

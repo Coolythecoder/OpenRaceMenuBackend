@@ -128,3 +128,38 @@ For every combination of `MaskAdd`, `MaskSubtract`, `Inflate`, `Deflate`, `Move`
 ## Verification
 
 `ConfigurationTests` exercises each documented setting independently, all examples together, override order, malformed files and file decoding. Run `python -B tools/check_configuration.py --reference PATH` with the pinned `skee64` source folder to compare the contract. The release check compares the parser and sample without a reference checkout. Refer to [runtime tests](RUNTIME_TESTS.md) for outstanding visual and interoperation checks.
+
+## Interface reskins
+
+For an example, select **Frost** in the FOMOD. To supply your own theme, leave Frost off and provide one loose `Data/Interface/openrm/skin.ini`. Keep the upstream `openrm.ini` alongside it. Both the backend and its matching companion read the winning theme. The theme can be removed without changing the user's preset sort, columns or dates. Restart Skyrim after changing a theme so preview colors are also refreshed.
+
+```ini
+[PanelTints]
+sNavigation=#C0DDFC
+sTitle=#A5DAFF
+sStatus=#C9E7F6
+sBottom=#BDDDFC
+sDialog=#AED4F0
+
+[Text]
+bUppercaseTitles=1
+bUppercaseTabs=1
+
+[Colors]
+bDiamondSwatches=0
+
+[BottomBar]
+fButtonScale=1.0
+iRowSpacing=5
+
+[Thumbnails]
+sHeadColor=212,218,224
+sHairColor=34,43,55
+sBackgroundColor=39,48,60
+```
+
+Panel colors multiply the existing artwork. `#FFFFFF` leaves it unchanged. They affect the navigation panel, settings title, status text, bottom bar and dialog background. Character textures and the Sculpt surface are separate. A missing panel is skipped. A compatible custom SWF can change the artwork while retaining the OpenRaceMenu scripting contract.
+
+Other supported keys include `[Text] bUppercaseCategories` and `[BottomBar] iWrapWidth`. Switches accept 0/1 or false/true. Button scale accepts 0.5 to 2, row spacing accepts 0 to 100, and wrap width accepts 0 to 1000000 (0 disables wrapping). Thumbnail colors use three comma-separated values from 0 to 255. Invalid values leave the last valid setting in place. Use a text file up to 64 KiB. Settings in `[Presets]` are ignored in the theme.
+
+Character reskins follow the winning body, head and hand meshes, texture sets and DDS files. Keep the matching body and UV layout. A texture replacer with no quest or race record replaces existing art and cannot contribute an independent paint registration. See [the paint and skin functions](README.md#discovering-paints-and-character-skins).

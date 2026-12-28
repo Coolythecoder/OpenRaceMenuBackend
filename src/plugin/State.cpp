@@ -69,6 +69,7 @@ void revert(Serialization*)
     active = false;
     importedLegacy=false;
     beginQuestRecovery(++generation);
+    visuals::paintLibrary().Revert();
     resetMenu();
     body::reset();
     releaseTransforms(0);
@@ -796,6 +797,7 @@ AppearanceData actorLook(RE::Actor& actor)
 }
 
 std::uint64_t stateGeneration() noexcept {return generation.load();}
+bool gameActive() noexcept {return active.load();}
 std::uint64_t playerPresetRevision() noexcept {return playerRevision.load();}
 
 void beginCameraSession(bool open)

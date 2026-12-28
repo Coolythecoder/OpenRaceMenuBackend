@@ -2,6 +2,19 @@
 
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
+## 1.2.4 paints and reskins
+
+**Offline evidence.** The bounded Papyrus host replayed eight separate add-on scripts from two local configurations, including loose and archived scripts. The ordinary menu and closed-menu requests returned the same 1,302 registrations (326 body, 110 hand, 92 feet, 176 face, 598 warpaint). The native catalog ingested all 1,302. These are combined sample counts. They do not establish that every path has a DDS. For example, 25 Community Overlays 1 face paths were missing from that pack even though the corresponding warpaint paths were present.
+
+The skin settings fixture uses the adapted companion reader. It checks precedence, malformed input, removal and separate preset writes. Presentation-only edits were tested against the pinned OpenRaceMenu movie set. The panel color transform IDs resolved in the six checked Address Libraries. The Materials tests cover texture slot selection and fallback. These tests do not render the in-game result.
+
+**In-game checks pending on both builds**
+
+1. Use the [installer checklist](#repeating-the-installer-checks-on-124) on a disposable profile. With Frost selected, check the navigation, title, bottom bar, dialog, swatches and thumbnail colors. Change a preset preference, close and reopen the editor. Disable Frost, restart and check that the original theme and saved preference remain.
+2. Enable two or more tattoo packs including their quest dependencies. With the editor closed, call `ORMRequestPaints` from a client, sample revisions and page through the results. Verify multiple quest IDs, masks for the correct race and sex, and no actor change. Open the editor during a request, switch sex and reopen. Confirm sliders and the same paint selections still respond.
+3. With a matching character texture pack, check head, hands, body and feet, first and third person where applicable. Compare `ORMGetSkinTextures` with the winning textures. Test NPC-specific skins and an alternate texture set that uses different normal maps. Check lighting, overlays and seams after changing clothes and reloading. Confirm the API returns empty on an unavailable surface.
+4. Repeat the [DDNG and Poser checks](#123-ddng-and-poser-hotkeys-plus) with the filename bridge, then verify the Standard option separately.
+
 ## 1.2.3 DDNG and Poser Hotkeys Plus
 
 **Offline evidence.** The bounded Papyrus host ran the original [DDNG nightly](https://github.com/IHateMyKite/DeviousDevicesNG/releases/tag/nightly-20261012) `CheckNativePlugins`. With the compatibility bridge resident, Windows `LoadLibraryA("skee64.dll")` returned the same module and `FreeLibrary` released the probe reference. Both runtime builds passed with Mfg Fix simulated present and absent. The Standard layout reproduced the missing-provider warning. These tests do not initialize SKSE inside Skyrim.
@@ -10,7 +23,7 @@ The English and Japanese quests from Poser Hotkeys Plus SSE 2.5.1 (SKSE 2.0.17) 
 
 **In-game checks pending**
 
-1. Run the [installer checks](#repeating-the-installer-checks-on-123). Choose Filename compatibility for your runtime. Keep original RaceMenu, private DLL patches, the Standard bridge and any old DDNG override disabled.
+1. Run the [installer checks](#repeating-the-installer-checks-on-124). Choose Filename compatibility for your runtime. Keep original RaceMenu, private DLL patches, the Standard bridge and any old DDNG override disabled.
 2. Confirm `OpenRaceMenuBackend filename compatibility active via skee64.dll` and `Registered the CharGen Scaleform provider` in the backend log. Check the SKSE log for one `skee` plugin.
 3. Start with unmodified DDNG and its requirements. Check for a missing-DLL warning, equip a pair of heels with an offset, remove them and verify the feet return to their original height. Repeat after save and reload.
 4. With the matching Poser build and dependencies, check the MCM for NiOverride, apply a pose, change position, rotation and scale, then clear the pose and reset all three. Verify the actor returns to the original transform. Use 1.5.97 for the tested 2.5.1 script.
@@ -24,7 +37,7 @@ The [DDNG nightly](https://github.com/IHateMyKite/DeviousDevicesNG/releases/tag/
 
 **In-game checks pending on both builds**
 
-1. Follow the [installer checks](#repeating-the-installer-checks-on-123) and confirm the installed backend version. Keep the original mod list and a backup of the matching pre-migration save pair. Use a disposable profile.
+1. Follow the [installer checks](#repeating-the-installer-checks-on-124) and confirm the installed backend version. Keep the original mod list and a backup of the matching pre-migration save pair. Use a disposable profile.
 2. Load a copy of the original RaceMenu save. Check `SKEE co-save` for imported, unresolved, skipped and rejected counts. If the import fails, preserve the exact log and stop before saving. Otherwise verify textures, opacity, body shape and equipment before opening the editor. Save in a new slot, restart and compare again.
 3. Time a sex change from input until the editor responds. Repeat in both directions and after reopening. Check hair color, paints, tint slots and sliders each time. Compare `Editor ChangeSex`, `Editor RSM_Reinitialized` and `Editor RSM_AddWarpaints` lines. A rebuild can legitimately send zero paint rows. The first publication in a new movie must send the available catalog again.
 4. With DDNG, verify heel offsets and their removal before and after enabling the legacy 1.2.2 generated override. Check that only the missing-provider warning changes. With Poser Hotkeys Plus, record the version and exact warning. Apply a pose, adjust actor position, clear the pose and verify position restoration. Keep the SKSE log and the read-only probe output if available.
@@ -65,14 +78,14 @@ Both 1.1.0 Release builds passed the off-screen Sculpt retest on 27 December 202
 
 **In-game checks on 27 December 2026.** On 1.5.97 in Eldergleam NG, all three bundled DLLs loaded, Sculpt accepted three mirrored actions and a restart restored all 275 saved offsets. All 275 live vertices matched when loading closed. Ten seconds later 206 matched exactly, 69 differed and none had reverted to neutral. The tester confirmed the appearance. On 1.7.104 in Vortex the tester confirmed the editor worked and the log recorded four mirrored actions. Vortex supplied the upstream interface companion alongside the 1.1 backend and bridge. That session did not test the bundled modern companion.
 
-### Repeating the installer checks on 1.2.3
+### Repeating the installer checks on 1.2.4
 
 Use fresh test profiles to avoid carrying over files from another choice.
 
-1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.3-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one of the four choices can be selected.
-2. Leave the compatibility masters unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
-3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Use `tools/check_install.py` with `--package` pointing to the FOMOD. Verify each runtime with both Standard and Filename compatibility. Only the selected bridge should be present.
-4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-3-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
+1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.4-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one of the four choices can be selected.
+2. Leave both optional selections unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
+3. Repeat with the compatibility masters enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Use `tools/check_install.py` with `--package` pointing to the FOMOD. Verify each runtime with both Standard and Filename compatibility. Only the selected bridge should be present. For each combination, test Frost both off and on. Frost adds only `Interface/openrm/skin.ini`.
+4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-4-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
 
 ## 1.0.2 SMP hair and Mod Organizer
 

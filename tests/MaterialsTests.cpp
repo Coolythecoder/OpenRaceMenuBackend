@@ -29,6 +29,8 @@ struct QueryObject {
 };
 struct Armor {
     std::uint32_t slots;
+    bool deleted{};
+    bool IsDeleted() const {return deleted;}
     template<class T> T* As() {return this;}
     Armor GetSlotMask() const {return *this;}
     std::uint32_t underlying() const {return slots;}
@@ -322,6 +324,31 @@ void liveQueries()
     gear.push_back(&c);
     if (skinForRead(8,gear,&npc,&race)!=&clothes || skinForRead(4|128,gear,&npc,&race)!=&boots)
         throw std::runtime_error("Skin lookup has to use the first worn overlapping form");
+    clothes.deleted=true;
+    if (baseSkin(&npc,&race)!=&npc || skinForRead(8,gear,&npc,&race)!=&npc)
+        throw std::runtime_error("Deleted armor masked a custom NPC skin");
+    npc.deleted=true;
+    if (baseSkin(&npc,&race)!=&race || skinForRead(8,gear,&npc,&race)!=&race)
+        throw std::runtime_error("Deleted NPC skin masked the race fallback");
+    race.deleted=true;
+    if (baseSkin(&npc,&race) || skinForRead(8,gear,&npc,&race))
+        throw std::runtime_error("Deleted race and NPC skins must not resolve");
+
+    for (bool player:{false,true}) for (int region=-1;region<=4;++region) {
+        if (skinView(player,false,region)!=(region>=0 && region<4) ||
+            skinView(player,true,region)!=(player && region>=0 && region<3))
+            throw std::runtime_error("Unexpected camera or region for skin lookup");
+    }
+    TexturePaths paths{R"(actors\character\female\femalebody_1.dds)", "", "bad.txt", "../bad.dds"};
+    paths[8]="extra.dds";
+    TexturePaths named{"wrong.dds", "body_msn.dds", "body_sk.dds", "../bad.dds", "", "", "", "body_s.dds"};
+    if (!completeSkinTextures(paths,[&](unsigned i){return named[i];}) ||
+        paths!=TexturePaths{R"(actors\character\female\femalebody_1.dds)", "body_msn.dds", "body_sk.dds",
+            "", "", "", "", "body_s.dds", "extra.dds"})
+        throw std::runtime_error("Skin path lookup lost a TXST index or replaced a valid file");
+    paths={};
+    if (completeSkinTextures(paths,[](unsigned){return std::string_view("unnamed render target");}))
+        throw std::runtime_error("A render target without a DDS name was reported as a skin");
 }
 
 // Mimic two independent view/overlay maps, a deferred ticket and a

@@ -21,6 +21,7 @@ using orm::overlays::Batch;
 using orm::overlays::Region;
 
 bool onMain();
+std::optional<TexturePaths> skinTextures(RE::Actor* actor,bool first,int region);
 PaintReport restorePaint(RE::Actor& actor,const NodeViews& inputs,bool closing);
 void sync(RE::Actor& actor,const NodeViews& inputs,bool enabled,bool armor,bool face);
 void reapply(Ref ref,const NodeProperties& values,Object* branch=nullptr);

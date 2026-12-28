@@ -7,7 +7,10 @@
 #include "Resources.h"
 #include "orm/MenuData.h"
 #include "orm/MenuLabels.h"
+#include "orm/PaintLibrary.h"
+#include "GameQueue.h"
 
+#include <chrono>
 #include <format>
 #include <mutex>
 
@@ -19,6 +22,44 @@ using Tag = RE::StaticFunctionTag*;
 using Str = RE::BSFixedString;
 std::mutex paintMutex;
 PaintCatalog paints;
+
+bool requestPaints(std::uint32_t ticket)
+{
+    if (!isGameThread() || !gameActive()) return false;
+    auto* ui=RE::UI::GetSingleton();
+    auto* events=SKSE::GetModCallbackEventSource();
+    if (!events || !ui || ui->IsMenuOpen(RE::RaceSexMenu::MENU_NAME) ||
+        ui->IsMenuOpen(RE::MainMenu::MENU_NAME)) return false;
+    using Clock=std::chrono::steady_clock;
+    static Clock::time_point next{};
+    static std::uint32_t last{};
+    const auto now=Clock::now();
+    if (last==ticket && now<next) return false;
+    last=ticket;
+    next=now+std::chrono::seconds(2);
+    collectMakeup();
+    const SKSE::ModCallbackEvent event{"ORM_RequestPaints","",static_cast<float>(ticket),nullptr};
+    events->SendEvent(&event);
+    return true;
+}
+
+orm::paints::Library library(requestPaints);
+
+void recordPaints(Tag,RE::TESQuest* source,std::uint32_t region,std::vector<Str> rows,std::uint32_t ticket)
+try {
+    if (!source || source->IsDeleted() || rows.size()>128) return;
+    std::vector<std::string_view> batch;
+    batch.reserve(rows.size());
+    for (const auto& row:rows) if (!row.empty()) batch.emplace_back(row.c_str());
+    library.record(source->GetFormID(),region,batch,ticket);
+} catch (...) {SKSE::log::warn("Unable to catalog a paint batch");}
+
+std::vector<Str> paintPage(Tag,std::uint32_t kind,std::uint32_t offset)
+try {
+    std::vector<Str> result;
+    for (const auto& row:library.page(kind,offset)) result.emplace_back(row.c_str());
+    return result;
+} catch (...) {return {};}
 
 std::vector<Str> menuLabels(Tag,std::vector<Str> rows,bool category)
 {
@@ -69,6 +110,34 @@ orm::overlays::Provider api({settings,
 }  // namespace
 
 std::string blankTexture() {return api.blankTexture();}
+IPluginInterface& paintLibrary() {return library;}
+
+void collectMakeup()
+try {
+    // Read the winning race records once per world. Skin tone is a base
+    // material, not a makeup option. Never install or mutate a tint here.
+    if (!isGameThread()) return;
+    static std::optional<std::uint64_t> collected;
+    const auto world=stateGeneration();
+    auto* data=RE::TESDataHandler::GetSingleton();
+    if (!data || collected==world) return;
+    std::size_t count=0;
+    for (auto* race:data->GetFormArray<RE::TESRace>()) {
+        if (!race || race->IsDeleted() || !race->GetPlayable()) continue;
+        for (unsigned sex=0;sex<2;++sex) {
+            const auto* face=race->faceRelatedData[sex];
+            if (!face || !face->tintMasks) continue;
+            for (const auto* mask:*face->tintMasks) {
+                if (!mask || mask->texture.file.textureName.empty()) continue;
+                const auto& layer=mask->texture;
+                if (library.tint(race->GetFormID(),sex,layer.skinTone.underlying(),layer.index,
+                                 layer.file.textureName.c_str())) ++count;
+            }
+        }
+    }
+    collected=world;
+    SKSE::log::info("Paint catalog collected {} race tint registrations",count);
+} catch (...) {SKSE::log::warn("Unable to finish the makeup catalog");}
 IOverlayInterface& overlays() {return api;}
 bool hasInstallers() {return api.hasInstallers();}
 
@@ -146,6 +215,10 @@ bool change(RE::Actor& actor, std::string_view event, std::string_view text, flo
 
 bool registerScripts(RE::BSScript::IVirtualMachine* vm)
 {
+    vm->RegisterFunction("ORMRequestPaints", "CharGen", +[](Tag) {return library.Request();});
+    vm->RegisterFunction("ORMPaintRevision", "CharGen", +[](Tag) {return library.Revision();});
+    vm->RegisterFunction("ORMGetPaints", "CharGen", paintPage);
+    vm->RegisterFunction("ORMRecordPaints", "CharGen", recordPaints);
     vm->RegisterFunction("ORMPaintRows", "CharGen", registerPaints);
     vm->RegisterFunction("ORMMenuLabels", "CharGen", menuLabels);
     vm->RegisterFunction("GetNumBodyOverlays", "NiOverride", +[](Tag) {return settings().configured(0,false);});

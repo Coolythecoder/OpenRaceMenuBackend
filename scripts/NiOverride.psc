@@ -155,6 +155,12 @@ Function RemoveAllReferenceWeaponOverrides(ObjectReference ref) Global Native
 Function RemoveAllWeaponOverrides(ObjectReference ref, Bool isFemale, Bool firstPerson, Weapon weap) Global Native
 Function RemoveAllWeaponNodeOverrides(ObjectReference ref, Bool isFemale, Bool firstPerson, Weapon weap, String node) Global Native
 
+; Read the loaded actor's skin without modifying it. Regions 0, 1, 2 and 3
+; are body, hands, feet and face. First person is player-only and has no face.
+; Returns nine DDS paths in texture-set order (unused slots are blank), or
+; an empty array when the requested surface or its paths are unavailable.
+String[] Function ORMGetSkinTextures(Actor target, Bool firstPerson, Int region) Global Native
+
 Bool Function HasSkinOverride(ObjectReference ref, Bool isFemale, Bool firstPerson, Int slotMask, Int key, Int index) Global Native
 Function AddSkinOverrideFloat(ObjectReference ref, Bool isFemale, Bool firstPerson, Int slotMask, Int key, Int index, Float value, Bool persist = True) Global Native
 Float Function GetSkinOverrideFloat(ObjectReference ref, Bool isFemale, Bool firstPerson, Int slotMask, Int key, Int index) Global Native

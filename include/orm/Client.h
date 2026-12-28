@@ -16,6 +16,26 @@ using Query = IPluginInterface* (*)(const char*, std::uint32_t) noexcept;
 inline constexpr char entryPoint[] = "ORM_GetInterface_v1";
 inline constexpr wchar_t moduleName[] = L"OpenRaceMenuBackend.dll";
 
+// OpenRaceMenuBackend 1.2.4+. Borrow the record and strings only during the visit.
+struct PaintEntry {
+    std::uint32_t kind;          // 0..14 face mask (except 6), 256..259 body, hands, feet, face overlay
+    std::uint32_t sourceFormID;  // Quest or race
+    std::int32_t sex;            // -1 for quest registrations
+    std::int32_t tintIndex;      // -1 for quest registrations
+    const char* name;
+    const char* textures;        // Diffuse path or original pipe-separated texture channels
+};
+
+class PaintCatalog : public IPluginInterface {
+public:
+    using Visitor = bool (*)(void*, const PaintEntry*) noexcept;
+    // Optional asynchronous discovery. Call on the game thread outside the editor after load.
+    virtual bool Request() noexcept = 0;
+    virtual std::uint32_t Revision() noexcept = 0;
+    // Return false from the visitor to stop successfully. Copy any data you need to retain.
+    virtual bool Visit(void* context, Visitor visitor) noexcept = 0;
+};
+
 struct Service {
     const char* name;
     std::uint32_t version;
@@ -33,6 +53,7 @@ template<> inline constexpr Service service<IPresetInterface>{"Preset", 1};
 template<> inline constexpr Service service<ICommandInterface>{"Command", 0};
 template<> inline constexpr Service service<interop::FaceMorphs>{"FaceMorph", 2};
 template<> inline constexpr Service service<interop::TintMaskInterface>{"TintMask", 0};
+template<> inline constexpr Service service<PaintCatalog>{"ORM_PaintCatalog", 1};
 
 class Client {
 public:

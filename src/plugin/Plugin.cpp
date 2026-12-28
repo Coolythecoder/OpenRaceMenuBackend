@@ -41,6 +41,7 @@ void registerInterfaces()
     services.provide("BodyMorph", orm::plugin::body::api());
     services.provide("NiTransform", orm::plugin::transforms());
     services.provide("Overlay", orm::plugin::visuals::overlays());
+    services.provide("ORM_PaintCatalog", orm::plugin::visuals::paintLibrary());
     services.provide("Override", orm::plugin::visuals::overrides());
     services.provide("FormTag", orm::plugin::services::formTags());
     services.provide("Attachment", orm::plugin::services::attachments());
