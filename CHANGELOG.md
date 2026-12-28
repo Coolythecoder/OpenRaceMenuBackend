@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+
+- Added a version-checked C++ API for SKSE plugins on Skyrim 1.5.97 and modern runtimes. The optional developer ZIP includes headers and a read-only 1.5.97 example. Existing SKSE messaging clients can continue using the same exchange.
+- Keep playable custom head-part types out of Skyrim's seven native slider lists. Matching add-on sliders can select custom types 7 through 255, with empty models as reset choices. This addresses a potential crash during editor initialization. The original report still needs an in-game retest.
+
 ## 1.2.0
 
 - Allocate emissive colors on Skyrim's heap and detach a borrowed color before allocation can fail. Check the SKSE Menu Framework version before registering OBody's optional after-render callback. Thanks to [kezc7](https://github.com/kezc7) for [report and patch #1](https://github.com/Coolythecoder/OpenRaceMenuBackend/pull/1) and [#2](https://github.com/Coolythecoder/OpenRaceMenuBackend/pull/2).

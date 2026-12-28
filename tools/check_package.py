@@ -93,6 +93,8 @@ def version_info(dll, *, legacy=None):
     start = exports[b"SKSEPlugin_Version"]
     assert b"SKSEPlugin_Load" in exports
     if legacy is not None:
+        identity = dll[start+8:start+264].split(b"\0", 1)[0]
+        assert (b"ORM_GetInterface_v1" in exports) == (identity == b"OpenRaceMenuBackend")
         assert (b"SKSEPlugin_Query" in exports) == legacy
         versions = struct.unpack_from("<16I", dll, start+0x30C)
         assert versions == ((0x01050610 if legacy else 0),) + (0,) * 15

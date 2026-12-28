@@ -1196,6 +1196,7 @@ void stateMessage(SKSE::MessagingInterface::Message& message)
 {
     switch (message.type) {
     case SKSE::MessagingInterface::kDataLoaded:
+        prepareHeadPartLists();
         loadMenuTranslations();
         checkCompatibilityFiles();
         loadFaceAssets();

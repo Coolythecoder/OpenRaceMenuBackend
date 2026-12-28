@@ -1,4 +1,5 @@
 #include "Bindings.h"
+#include "DirectAPI.h"
 #include "orm/RuntimeTarget.h"
 #include "Configuration.h"
 #include "State.h"
@@ -70,6 +71,9 @@ void onMessage(SKSE::MessagingInterface::Message* message)
     orm::plugin::installState();
     orm::plugin::body::onMessage(*message);
     orm::plugin::backendEnabled = true;
+    // Legacy messaging may register early. Direct access always waits for
+    // the post-load provider decision and the initialized game services.
+    orm::plugin::publishDirect(services);
     if (!SKSE::GetScaleformInterface()->Register(orm::plugin::visuals::registerScaleform, "NiOverride")) {
         SKSE::log::error("Failed to register NiOverride Scaleform provider");
     }

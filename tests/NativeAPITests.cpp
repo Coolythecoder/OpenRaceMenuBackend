@@ -104,6 +104,15 @@ void testExchangeNames()
     std::array<Probe,names.size()> services{};
     orm::Interfaces map;
     for (std::size_t i=0; i<names.size(); ++i) map.provide(names[i],services[i]);
+    for (std::size_t i=0; i<names.size(); ++i)
+        check(map.builtin(names[i],0)==&services[i] && !map.builtin(names[i],1),
+            "Direct query requires the service's exact version including zero");
+    check(!map.builtin(nullptr,0) && !map.builtin("",0) && !map.builtin("Unknown",0) &&
+        !map.builtin(std::string(8192,'X').c_str(),0),"Invalid direct request");
+    orm::Interfaces partial;
+    check(partial.AddInterface("Command",&services[0]) &&
+        partial.QueryInterface("Command")==&services[0] && !partial.builtin("Command",0),
+        "A third-party registration cannot impersonate a missing built-in");
     struct Extended {
         InterfaceExchangeMessage exchange;
         std::uint64_t tail{0x8877665544332211ULL};
@@ -144,6 +153,9 @@ void testOBodySnapshots()
     });
     orm::Interfaces shared;
     shared.provide("BodyMorph",ordinary);
+    check(shared.builtin("bodymorph",5)==&ordinary && !shared.builtin("BodyMorph",4) &&
+        !shared.builtin("BodyMorph",6) && !shared.builtin("BodyMorph",0),
+        "Direct client received the wrong BodyMorph service or version");
     orm::OBodyInterfaces clients(shared,observed);
     constexpr auto type=SKEE::InterfaceExchangeMessage::kExchangeInterface;
     InterfaceExchangeMessage message{};

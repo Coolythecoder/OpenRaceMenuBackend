@@ -2,6 +2,14 @@
 
 This file tracks limitations of the independent backend. Each release also includes its [parity matrix](PARITY_MATRIX.md) and [manual checks](RUNTIME_TESTS.md).
 
+## 1.2.1 direct API and custom head parts
+
+The direct API returns no service before the backend has initialized, when it defers to original RaceMenu, or on a version mismatch. Check the service pointer, including for the optional Command provider. Earlier builds still support the existing SKSE message exchange.
+
+For extended head-part types the guard clears only the playable bit on loaded records for the session. Other native mods inspecting that bit will see the change. The guard leaves plugin files and save records untouched. The backend can expose originally playable types 7 through 255 through matching slider definitions. Larger types are hidden from the vanilla lists and have no custom slider. Applying a preset that explicitly requests an extended primary part remains unsupported.
+
+The [crash report and checks](RUNTIME_TESTS.md#121-direct-api-and-custom-head-parts) do not establish an overlay migration failure. Keep the original save and co-save together for comparison.
+
 ## 1.2 compatibility fixes
 
 If add-on rows are missing, check that the updated backend scripts and all three DLLs win conflicts. Keep the interface files from OpenRaceMenu 1.0.1. The late-start recovery uses the official movie's slider generation when available. Unofficial ports may use different fields and still need testing. A missing translation can fall back to a readable key, which may be in English.
@@ -20,7 +28,7 @@ The filter requires a non-morphable extra part with no NIF shader or live shader
 
 ## 1.0.1 test builds
 
-- The Skyrim 1.5.97 build is experimental. Its preset browser cannot render the separate 3D actor because the native model cleanup and exit handling have yet to be verified. Selecting and applying presets and editing the player's head use separate paths. Check these in game before using a normal save.
+- The Skyrim 1.5.97 build is supported. Its preset browser cannot render the separate 3D actor because the native model cleanup and exit handling have yet to be verified. Selecting and applying presets and editing the player's head use separate paths. Check these in game before using a normal save.
 - Mirrored Sculpt estimates the center plane from the head template and reflects new changes on matched vertices. It preserves earlier differences and respects masks. A custom mesh may lack a matching point. Unmatched points use the reflected ray and can still differ. Two points on the tested female High Poly Head used that fallback in the [off-screen results](RUNTIME_TESTS.md#off-screen-results).
 
 ## 1.0.0 coverage
@@ -48,7 +56,7 @@ The [1.0.0 session](RUNTIME_TESTS.md#100-release-check) passed launch and existi
 - Through 0.17.3 the custom face slider reader can retain a failed TRI read until cache invalidation. [0.17.4](RUNTIME_TESTS.md#development-checks-for-late-face-models) retries failed reads and reports unresolved active shapes. Neither of the two 0.17.3 saves used custom sliders.
 - **Editor-entry appearance reset on 0.17.0.** The tester confirmed gameplay looked correct after loading Save 1. Opening the editor changed the whole appearance. The preset file and saved native face were present. The co-save also had 612 offsets, although the tester reported no intentional Sculpt edits. The source of those offsets is unknown. The [0.17.1 test](RUNTIME_TESTS.md#0171-preset-reopening-test) uses the current gameplay face, retains existing offsets and reports their handling. Do not save over the source pair.
 - The one-time check requires a recent gameplay sample, the same character, race and sex, and an untouched editor. A custom race with multiple primary parts in one category or remapped tint slots may need separate handling. No restoration runs from a preset filename. 0.17.2 checks separate preview colors and revalidates tint slots after rebuilding sliders. It cannot give two different paths to a shared texture. Real first-person and secondary-tint results are unverified.
-- Version 1.2 targets [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). Keep the frontend interface files and use the companion DLL from the backend ZIP. The presence of a translation or a DLL alone does not establish that the updated menu is installed. The [second live run](RUNTIME_TESTS.md#0170-new-game-after-deployment) entered Sculpt after the missing movies and INI were deployed. The existing full 1.0.1 download suffices. A separate interface-only archive is optional. See the [file check](README.md#optional-masters).
+- Version 1.2.1 targets [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). Keep the frontend interface files and use the companion DLL from the backend ZIP. The presence of a translation or a DLL alone does not establish that the updated menu is installed. The [second live run](RUNTIME_TESTS.md#0170-new-game-after-deployment) entered Sculpt after the missing movies and INI were deployed. The existing full 1.0.1 download suffices. A separate interface-only archive is optional. See the [file check](README.md#optional-masters).
 - The 1.0.1 companion and independent Sculpt and dye renderers use the device that owns the deferred context. A forwarding device passed the WARP checks. ENB, driver wrappers and the engine display path still need testing together. The [first live 0.17.0 test](RUNTIME_TESTS.md#0170-new-game-with-missing-interface-files) reached New Game and saved, but the SWFs were missing. All seven UI updates failed. A later deployment matched 36 files. The original run cannot verify the editor or Sculpt.
 - OBody NG 5.3.0 has a hard dependency on RaceMenu's native and script APIs. Its tested ESP has no RaceMenu file master. The log check correlates existing file dates, startup messages, threads and exchange times. Rotated, copied or differently formatted logs may be inconclusive.
 

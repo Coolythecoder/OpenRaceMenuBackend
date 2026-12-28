@@ -13,15 +13,49 @@
 namespace orm::face {
 
 inline constexpr std::size_t primaryTypes=7;
+inline constexpr std::uint32_t maxSliderType=255;
 inline constexpr std::uint32_t faceType=1;
 inline constexpr std::size_t maxHeadParts=std::numeric_limits<std::int8_t>::max();
+
+// Skyrim uses PNAM to index seven RaceSexMenu arrays, before the movie or
+// add-on callbacks run. Preserve the original eligibility separately so the
+// backend can enumerate extended slider choices without indexing those arrays.
+template<class Part>
+class ExtendedParts {
+    std::set<Part*> hidden_;
+public:
+    bool isolate(Part* part)
+    {
+        using Flag=typename Part::Flag;
+        if (!part || part->IsDeleted() || part->type.underlying()<primaryTypes ||
+            !part->flags.any(Flag::kPlayable)) return false;
+        hidden_.insert(part);
+        part->flags.reset(Flag::kPlayable);
+        return true;
+    }
+
+    bool selectable(Part* part,std::uint32_t type) const
+    {
+        using Flag=typename Part::Flag;
+        if (!part || type>maxSliderType || part->type.underlying()!=type ||
+            part->IsDeleted() || part->IsExtraPart()) return false;
+        return type<primaryTypes ? part->flags.any(Flag::kPlayable) : hidden_.contains(part);
+    }
+
+    static bool resetPart(Part& part)
+    {
+        if (part.type.underlying()<primaryTypes) return false;
+        const auto* model=part.GetModel();
+        return !model || !*model;
+    }
+};
 
 // Use the same active list for slider display, edit and texture reset.
 // The engine overlay list can differ from the actor base's original list.
 template<class Part,class NPC>
 Part* currentPrimary(NPC& npc,std::uint32_t type)
 {
-    if (type>=primaryTypes) return nullptr;
+    if (type>maxSliderType) return nullptr;
     const bool overlays=npc.HasOverlays();
     auto** parts=overlays ? npc.GetBaseOverlays() : npc.headParts;
     const auto count=overlays ? npc.GetNumBaseOverlays() : static_cast<std::uint32_t>(npc.numHeadParts);
@@ -108,6 +142,9 @@ HeadPlan<Part> planHeadParts(std::span<Part* const> current,std::span<Part* cons
     }
     std::set<Part*> remove,orphaned,used;
     for (auto* part:current) {
+        // Leave existing custom categories attached during a stock edit.
+        // They cannot be indexed through supplied[] or standard[].
+        if (part && !part->IsDeleted() && part->type.underlying()>=primaryTypes) continue;
         const auto index=type(part);
         if (!full || part->IsExtraPart() || supplied[index] || standard[index]) continue;
         if (canTrim) remove.insert(part);
@@ -120,8 +157,7 @@ HeadPlan<Part> planHeadParts(std::span<Part* const> current,std::span<Part* cons
                 throw std::invalid_argument("Oversized extra head part list");
             active.insert(part);
             for (auto* child:part->extraParts) {
-                (void)type(child);
-                if (!child->IsExtraPart() || active.contains(child))
+                if (!child || child->IsDeleted() || !child->IsExtraPart() || active.contains(child))
                     throw std::invalid_argument("Invalid or cyclic extra head part");
                 if (output.insert(child).second) {
                     if (output.size()>maxHeadParts) throw std::invalid_argument("Too many extra head parts");

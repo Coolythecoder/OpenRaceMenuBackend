@@ -1,8 +1,14 @@
 #pragma once
 
-#include "orm/TintAPI.h"
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
 
 #include <RE/Skyrim.h>
+
+#include "orm/interop/IPluginInterface.h"
+#include "orm/interop/TintData.h"
 
 namespace orm::interop {
 

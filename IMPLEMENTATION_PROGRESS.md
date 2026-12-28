@@ -9,6 +9,12 @@ The audit began with 0.8.0. Comparison with its archived source found no missing
 
 On 21 December 2026 a Skyrim 1.7.104 and SKSE 2.3.1 session with matching Build 8 files recorded a native BodyMorph v5 connection for OBody, player mesh updates, preset load, node-scale slider registration, a seven-part Sculpt session and a subsequent co-save. The optional masters were active and a separately repacked copy of the RaceMenu assets was present. The original mod had been uninstalled. That run cannot establish independence from the original assets. See [runtime evidence](RUNTIME_TESTS.md#archive-provenance).
 
+## 1.2.1 direct API and custom head parts
+
+Both builds publish the built-in services after the post-load provider decision. The SDK validates each requested interface version independently. The legacy exchange and its OBody-specific adapter are unchanged. The new client fixture calls the production export from a separate executable. The example is excluded from player files.
+
+The data-load guard separates extended head-part types before Skyrim constructs its seven native arrays. The [runtime notes](RUNTIME_TESTS.md#121-direct-api-and-custom-head-parts) distinguish the reported slider crash from the offline coverage.
+
 ## 1.2 compatibility fixes
 
 The backend now allocates owned emissive colors on the game heap and checks the SKSE Menu Framework version before registering the optional OBody render callback. Menu scripts can recover add-ons that missed startup and use readable labels for missing translations. Install the updated scripts with their matching DLLs.

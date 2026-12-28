@@ -30,6 +30,21 @@ void Interfaces::provide(const char* name, IPluginInterface& api)
     }
 }
 
+IPluginInterface* Interfaces::builtin(const char* name, std::uint32_t version) noexcept
+try {
+    const auto key = nameOf(name);
+    IPluginInterface* api;
+    {
+        std::scoped_lock lock(mutex_);
+        const auto it = services_.find(key);
+        if (it == services_.end() || !it->second.owned) return nullptr;
+        api = it->second.api;
+    }
+    // Never call a virtual method under the registry lock. Zero is a real
+    // version for both Command and TintMask, not a wildcard.
+    return api->GetVersion() == version ? api : nullptr;
+} catch (...) { return nullptr; }
+
 IPluginInterface* Interfaces::QueryInterface(const char* name) noexcept
 try {
     if (!name) return nullptr;

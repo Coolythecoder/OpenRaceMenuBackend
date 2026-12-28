@@ -10,6 +10,7 @@ import tempfile
 from xml.etree import ElementTree
 
 from fomod import build_installer, installer_name
+from native_sdk import build_sdk
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,7 +34,7 @@ def main():
     filenames = [name + suffix for suffix in (".zip", "-masters.zip", "-source.zip", "-tests.md", ".sha256")]
     if args.se:
         se_zip = name + "-se-1.5.97.zip"
-        filenames[:0] = [installer_name(version), se_zip]
+        filenames[:0] = [installer_name(version), se_zip, name + "-sdk.zip"]
     if any((build / filename).exists() for filename in filenames):
         parser.error("A verified candidate already exists. Preserve it and select the next version.")
     if not 1 <= args.jobs <= 64:
@@ -72,6 +73,9 @@ def main():
         shutil.copyfile(se_build / "candidates" / se_zip, candidates / se_zip)
         run(sys.executable, "-B", "tools/check_package.py", "--candidates", "--se-build", str(se_build))
         build_installer(candidates, version)
+        build_sdk(candidates, version)
+        notes.append("## Native client SDK\n\nThe SE example compiled and passed the SKSE loader checks. "
+                     "A separate C++ client exercised the production export with simulated game objects.\n\n")
         notes.append("## Combined FOMOD\n\nBoth runtime selections with and without optional masters "
                      "matched the standalone packages byte for byte.\n\n")
     report = candidates / (name + "-tests.md")

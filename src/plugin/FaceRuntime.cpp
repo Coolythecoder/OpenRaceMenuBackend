@@ -22,6 +22,7 @@ namespace orm::plugin {
 namespace {
 
 face::Catalog catalog;
+face::ExtendedParts<RE::BGSHeadPart> extendedParts;
 constexpr auto prefix = face::callbackPrefix;
 using MorphData = RE::BSFaceGenBaseMorphExtraData;
 struct Applied {
@@ -156,19 +157,23 @@ const face::Sliders& sliders(RE::TESNPC& npc)
     return catalog.sliders(id ? id : "", npc.GetSex() == RE::SEXES::kFemale);
 }
 
-std::vector<RE::BGSHeadPart*> choices(RE::TESNPC& npc, std::uint32_t type)
+std::vector<RE::BGSHeadPart*> choices(RE::TESNPC& npc, std::uint32_t type,
+    RE::BGSHeadPart** reset = nullptr)
 {
     std::vector<RE::BGSHeadPart*> result;
     auto* data = RE::TESDataHandler::GetSingleton();
     if (!data || !npc.race || npc.GetSex() >= RE::SEXES::kTotal ||
-        type >= static_cast<std::uint32_t>(RE::BGSHeadPart::HeadPartType::kTotal)) return result;
+        type > face::maxSliderType) return result;
     using Flag = RE::BGSHeadPart::Flag;
     const auto flag = npc.GetSex() == RE::SEXES::kFemale ? Flag::kFemale : Flag::kMale;
     for (auto* part : data->GetFormArray<RE::BGSHeadPart>()) {
-        if (part && !part->IsDeleted() && part->type.underlying() == type && !part->IsExtraPart() &&
-            part->flags.any(Flag::kPlayable) &&
+        if (extendedParts.selectable(part,type) &&
             (config().face.allowAnyGenderPart || part->flags.any(flag)) &&
-            (config().face.allowAnyRacePart || (part->validRaces && part->validRaces->HasForm(npc.race)))) result.push_back(part);
+            (config().face.allowAnyRacePart || (part->validRaces && part->validRaces->HasForm(npc.race)))) {
+            if (extendedParts.resetPart(*part)) {
+                if (reset) *reset=part;
+            } else result.push_back(part);
+        }
     }
     return result;
 }
@@ -268,6 +273,24 @@ void beginFaceSession()
     if (!config().face.disableCache) return;
     std::scoped_lock lock(faceMutex);
     cache.clear();
+}
+
+void prepareHeadPartLists()
+{
+    static_assert(face::primaryTypes==static_cast<unsigned>(RE::BGSHeadPart::HeadPartType::kTotal));
+    auto* data=RE::TESDataHandler::GetSingleton();
+    if (!data) return;
+    std::size_t count{};
+    for (auto* part:data->GetFormArray<RE::BGSHeadPart>()) {
+        if (!extendedParts.isolate(part)) continue;
+        if (++count<=32) {
+            const auto* file=part->GetFile(0);
+            SKSE::log::info("Head part guard: {:08X} {} type {} from {} excluded from vanilla sliders",
+                part->GetFormID(),part->formEditorID.c_str(),part->type.underlying(),
+                file ? file->GetFilename() : std::string_view{"unknown"});
+        }
+    }
+    if (count) SKSE::log::info("Head part guard: isolated {} extended head parts",count);
 }
 
 void loadFaceAssets()
@@ -477,11 +500,12 @@ bool setFaceSlider(RE::Actor& actor, std::string_view callback, float value)
     if (it == definitions.end()) return false;
     const auto& slider = it->second;
     if (slider.kind == face::Slider::Kind::headPart) {
-        const auto list = choices(*npc, slider.count);
+        RE::BGSHeadPart* reset{};
+        const auto list = choices(*npc, slider.count, &reset);
         if (list.empty()) return false;
         auto* current=face::currentPrimary<RE::BGSHeadPart>(*npc,slider.count);
         auto* target = selectHeadPart<RE::BGSHeadPart>(list, value, current,
-            value == -1 ? defaultPart(*npc, slider.count) : nullptr);
+            value == -1 && slider.count<face::primaryTypes ? defaultPart(*npc, slider.count) : reset);
         if (!target) return false;
         if (current == target) return true;
         npc->ChangeHeadPart(target);

@@ -15,6 +15,7 @@ struct HeadMesh {
 };
 
 void loadFaceAssets();
+void prepareHeadPartLists();
 void beginFaceSession();
 std::string sculptHostName(RE::BGSHeadPart& part);
 std::vector<HeadMesh> headMeshes(RE::Actor& actor);

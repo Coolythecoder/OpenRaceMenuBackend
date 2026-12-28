@@ -2,6 +2,19 @@
 
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
+## 1.2.1 direct API and custom head parts
+
+**Offline evidence.** The example plugin passed the 1.5.97 loader checks. On both runtime builds, a separate client executable found the production export in a test DLL, received nothing before service publication and used six providers afterwards. It wrote, read and cleared a test body morph and round-tripped a custom face value using simulated actors. The real game DLL was checked before initialization only. The example and test DLL are excluded from the player installer.
+
+**Crash investigation.** The [player's report](https://pastebin.com/4j8UypME) used Skyrim 1.7.104. All three plugin hashes match the archived modern 1.1 build. The player had loaded, the editor was open, and the fault was in function 52409, identified as LoadSliders in the [reference hooks](https://github.com/expired6978/SKSE64Plugins/blob/cf9f41119c9c9759072d1521f80b063c96c496d9/skee64/SKEEHooks.h). The report names `00_GoamNoEars` from `GoamElvenEarsRedone.esp`. It does not show the winning head-part type or playable flag. The [reference implementation](https://github.com/expired6978/SKSE64Plugins/blob/cf9f41119c9c9759072d1521f80b063c96c496d9/skee64/SKEEHooks.cpp#L545-L585) excludes extended types from vanilla lists. The new protection covers that failure mode. The actual ear mod, patches and save were unavailable for reproduction.
+
+**In-game checks pending**
+
+1. Use a disposable profile and a copy of the original paired save and co-save. Keep the ear mod, its patches and the overlays enabled. Start with the [installer checks](#repeating-the-installer-checks-on-121).
+2. On 1.5.97 with SKSE 2.0.20, build the [read-only example](tools/sdk/Example.cpp). Verify the debugger completion message after loading. Confirm OBody continues to receive its normal SKSE exchange independently.
+3. On the affected 1.7.104 profile, check the winning HDPT record's PNAM type and DATA playable flag. Look for `Head part guard` and the part name in the backend log. Confirm overlays before opening the editor. Then open, close and reopen the editor. Check the custom ear choice, its empty-model reset and the original seven categories. Save only to a fresh slot and reload.
+4. If the crash recurs, compare a fresh character with the same plugins. Keep the new crash log and backend log. Do not remove required masters from the old save to test.
+
 ## 1.2 compatibility fixes
 
 **Offline results.** A simulated late menu registration with real compiled add-on scripts reproduced missing rows on 1.1. With the new scripts, normal and late startup delivered identical rows for two paint packs (144 and 343), HIMBO (126 sliders) and two CBBE variants (138 and 160). These tests simulate the game services. They cannot establish what caused the individual player reports.
@@ -25,14 +38,14 @@ Both 1.1.0 Release builds passed the off-screen Sculpt retest on 27 December 202
 
 **In-game checks on 27 December 2026.** On 1.5.97 in Eldergleam NG, all three bundled DLLs loaded, Sculpt accepted three mirrored actions and a restart restored all 275 saved offsets. All 275 live vertices matched when loading closed. Ten seconds later 206 matched exactly, 69 differed and none had reverted to neutral. The tester confirmed the appearance. On 1.7.104 in Vortex the tester confirmed the editor worked and the log recorded four mirrored actions. Vortex supplied the upstream interface companion alongside the 1.1 backend and bridge. That session did not test the bundled modern companion.
 
-### Repeating the installer checks on 1.2
+### Repeating the installer checks on 1.2.1
 
 Use fresh test profiles to avoid carrying over files from another choice.
 
-1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
+1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.1-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
 2. Leave the compatibility masters unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
 3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Compare each install with the corresponding standalone build and optional masters package.
-4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-0-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
+4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-1-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
 
 ## 1.0.2 SMP hair and Mod Organizer
 

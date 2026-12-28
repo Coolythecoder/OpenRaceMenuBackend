@@ -18,6 +18,13 @@ def pack(major, minor, patch):
 
 def test(path, name, version, legacy):
     plugin = c.WinDLL(str(Path(path).resolve()))
+    direct = getattr(plugin, "ORM_GetInterface_v1", None)
+    assert bool(direct) == (name == "OpenRaceMenuBackend")
+    if direct:
+        direct.argtypes = [c.c_char_p, c.c_uint32]
+        direct.restype = c.c_void_p
+        for service, abi in [(b"BodyMorph", 5), (b"BodyMorph", 6), (b"TintMask", 0), (None, 0)]:
+            assert not direct(service, abi), "Provider accessible before SKSE initialization"
     query = getattr(plugin, "SKSEPlugin_Query", None)
     assert bool(query) == legacy
     if query:

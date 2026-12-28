@@ -6,6 +6,14 @@
 
 namespace {
 struct Part {
+    enum class Flag : unsigned {kPlayable=1};
+    struct Flags {
+        unsigned bits{};
+        bool any(Flag f) const {return (bits & static_cast<unsigned>(f))!=0;}
+        void reset(Flag f) {bits&=~static_cast<unsigned>(f);}
+    } flags;
+    const char* model="part.nif";
+    const char* GetModel() const {return model;}
     struct Role {
         unsigned index{};
         unsigned underlying() const {return index;}
@@ -152,6 +160,40 @@ void missingCosmetics()
     check(replace({&head,&eyes}),"Complete preset rejected its own Sculpt hosts");
 }
 
+void extendedParts()
+{
+    ExtendedParts<Part> table;
+    check(!table.isolate(nullptr),"Null custom part");
+    for (unsigned i=0;i<primaryTypes;++i) {
+        Part stock(i);
+        stock.flags.bits=31;
+        check(!table.isolate(&stock) && stock.flags.bits==31 && table.selectable(&stock,i),
+            "Stock head part filtered");
+    }
+    Part none(17),ears(17),linked(17,true),privatePart(17),deleted(17),lower(7),upper(255),bad(~0U);
+    none.model="";
+    deleted.removed=true;
+    for (auto* part:List{&none,&ears,&linked,&deleted,&lower,&upper,&bad}) part->flags.bits=23;
+    check(!table.isolate(&deleted) && deleted.flags.bits==23 && !table.isolate(&privatePart),
+        "Inactive or deleted record changed");
+    for (auto* part:List{&none,&ears,&linked,&lower,&upper,&bad}) {
+        check(table.isolate(part) && part->flags.bits==22 && !table.isolate(part),
+            "Only clear playable once for an extended type");
+    }
+    check(table.selectable(&lower,7) && table.selectable(&upper,255) && !table.selectable(&bad,~0U) &&
+        !table.selectable(&linked,17) && !table.selectable(&privatePart,17) && !table.selectable(&ears,18),
+        "Invalid custom list membership");
+    check(table.selectable(&none,17) && table.resetPart(none) && table.selectable(&ears,17) &&
+        !table.resetPart(ears) && orm::selectHeadPart<Part>(List{&ears},-1,&ears,&none)==&none,
+        "Empty custom model should reset the ear slider");
+    Part face(1),oldHair(3),replacement(3);
+    ears.extraParts={&linked};
+    auto plan=planHeadParts<Part>(List{&face,&oldHair,&ears,&linked},List{&face},List{&face},true,true);
+    check(plan.retained==List{&face,&ears,&linked},"Vanilla preset dropped a custom category");
+    auto patch=planHeadParts<Part>(List{&face,&ears},List{},List{&replacement},false,false);
+    check(patch.retained==List{&face,&ears},"Editor patch discarded custom ears");
+}
+
 void permissions()
 {
     for (unsigned i=0;i<32;++i) {
@@ -167,6 +209,7 @@ try {
     activeParts();
     replacement();
     missingCosmetics();
+    extendedParts();
     permissions();
     return 0;
 } catch (const std::exception& e) {

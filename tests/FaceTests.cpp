@@ -162,13 +162,16 @@ try {
                 }
                 if (path == "Test.esl\\races.ini") return "NordRace = sliders.ini";
                 if (path == "Test.esl\\sliders.ini") {
-                    return "A=8, HeadPart, 0\nB=8, Preset, Brow, 1\nC=8, Slider, Down, Up";
+                    return "A=8, HeadPart, 0\nB=8, Preset, Brow, 1\nC=8, Slider, Down, Up\n"
+                           "Ears=8, HeadPart, 17\nLimit=8, HeadPart, 255\nTooHigh=8, HeadPart, 256\n"
+                           "Invalid=8, HeadPart, broken\nNegative=8, HeadPart, -1";
                 }
                 throw std::runtime_error("Unexpected asset request");
             }, {extended, extensions});
             const auto& active = features.sliders("NordRace", false);
             const auto part = sliderInfo(active, "ORM.Face.A");
-            if (active.size() != (extended ? 3U : 1U) || !part || part->partType != 0 ||
+            if (active.size() != (extended ? 5U : 3U) || !part || part->partType != 0 ||
+                active.at("ears").count!=17 || active.at("limit").count!=255 ||
                 reads != (extended && extensions ? 1U : 0U) || features.hostCount() != reads) return 21;
         }
     }

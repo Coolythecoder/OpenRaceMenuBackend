@@ -1,19 +1,10 @@
 #pragma once
 
 #include "orm/AppearanceData.h"
-#include "orm/interop/IPluginInterface.h"
-#include "orm/interop/FixedString.h"
+#include "orm/interop/FaceMorphInterface.h"
 
 #include <functional>
-
-namespace RE { class TESNPC; }
-
-namespace orm::interop {
-struct FaceMorphs : IPluginInterface {
-    virtual float GetMorphValueByName(RE::TESNPC*,const FixedString&) = 0;
-    virtual void SetMorphValue(RE::TESNPC*,const FixedString&,float) = 0;
-};
-}  // namespace orm::interop
+#include <utility>
 
 namespace orm::face {
 

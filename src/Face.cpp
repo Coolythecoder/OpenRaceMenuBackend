@@ -1,5 +1,6 @@
 #include "orm/Face.h"
 #include "orm/FaceChannels.h"
+#include "orm/HeadParts.h"
 #include "orm/Text.h"
 
 #include <bit>
@@ -49,8 +50,9 @@ std::array<Sliders, 2> parseSliders(std::string_view bytes, bool extended)
         if (!extended && type != "headpart") return;
         if (type == "headpart") {
             s.kind = Slider::Kind::headPart;
-            s.count = natural(fields[2]).value_or(255);
-            if (s.count >= 7) return;
+            const auto partType = natural(fields[2]);
+            if (!partType || *partType > maxSliderType) return;
+            s.count = *partType;
         } else if (fields.size() >= 4 && type == "preset") {
             s.kind = Slider::Kind::preset;
             s.positive = fields[2];

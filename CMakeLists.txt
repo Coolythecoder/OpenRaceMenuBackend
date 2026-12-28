@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(OpenRaceMenuBackend VERSION 1.2.0 LANGUAGES CXX)
+project(OpenRaceMenuBackend VERSION 1.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,7 @@ FetchContent_MakeAvailable(tinyxml2)
 set(orm_candidates "${CMAKE_CURRENT_BINARY_DIR}/candidates")
 file(MAKE_DIRECTORY "${orm_candidates}")
 file(GLOB_RECURSE orm_source_files CONFIGURE_DEPENDS LIST_DIRECTORIES false
-    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" include/* src/* tests/* tools/* scripts/* config/*)
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" include/* src/* tests/* tools/* scripts/* config/* .github/*)
 list(FILTER orm_source_files EXCLUDE REGEX "(__pycache__/|[.]pyc$)")
 # Keep the Windows build command short as the source and test trees grow.
 list(PREPEND orm_source_files .gitignore CMakeLists.txt CMakePresets.json vcpkg.json
@@ -172,6 +172,7 @@ if(ORM_BUILD_PLUGIN)
 
     add_library(OpenRaceMenuBackend SHARED
         src/plugin/Plugin.cpp
+        src/plugin/DirectAPI.cpp
         src/plugin/Appearance.cpp
         src/plugin/State.cpp
         src/plugin/FaceRuntime.cpp
@@ -258,6 +259,23 @@ if(ORM_BUILD_PLUGIN)
             add_test(NAME ${api}Host COMMAND ${api}Host)
         endforeach()
         target_link_libraries(ServicesHost PRIVATE BodyProvider)
+        # Test the real export and SDK discovery without initializing Skyrim.
+        # Isolate the fixture's name, linker outputs and path from the mod.
+        add_library(ClientProvider SHARED tests/ClientProvider.cpp src/plugin/DirectAPI.cpp)
+        target_link_libraries(ClientProvider PRIVATE orm_core BodyProvider ServicesProvider CommonLibSSE::CommonLibSSE)
+        set_target_properties(ClientProvider PROPERTIES OUTPUT_NAME OpenRaceMenuBackend
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/client-fixture"
+            ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/client-fixture"
+            PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/client-fixture")
+        add_executable(ClientHost tests/ClientHost.cpp)
+        target_include_directories(ClientHost PRIVATE include)
+        target_link_libraries(ClientHost PRIVATE CommonLibSSE::CommonLibSSE)
+        add_dependencies(ClientHost ClientProvider)
+        foreach(target IN ITEMS ClientProvider ClientHost)
+            target_compile_options(${target} PRIVATE /bigobj)
+            orm_warnings(${target})
+        endforeach()
+        add_test(NAME ClientHost COMMAND ClientHost "$<TARGET_FILE:ClientProvider>")
         target_sources(TransformProvider PRIVATE src/plugin/Transforms.cpp)
         target_compile_definitions(TransformProvider PRIVATE NOMINMAX)
         # Also exercise a client which destroys an owning vector returned
@@ -341,6 +359,10 @@ if(ORM_BUILD_PLUGIN)
         orm_loader_test(OpenRaceMenuBackend OpenRaceMenuBackend "${PROJECT_VERSION}")
         orm_loader_test(OpenRaceMenuNative skee "${PROJECT_VERSION}")
         orm_loader_test(OpenRaceMenu OpenRaceMenu "${OPENRM_VERSION}")
+        if(ORM_SKYRIM_1597)
+            add_subdirectory(tools/sdk)
+            orm_loader_test(ORMExample ORMExample 1.0.0)
+        endif()
     endif()
     if(BUILD_TESTING)
         add_test(NAME BodyAssetCoverage COMMAND "${Python3_EXECUTABLE}" -B

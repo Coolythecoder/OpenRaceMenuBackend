@@ -16,6 +16,8 @@ namespace orm {
 class Interfaces final : public IInterfaceMap {
 public:
     void provide(const char* name, IPluginInterface& api);
+    // Only process-lifetime providers owned by this backend have a known ABI.
+    IPluginInterface* builtin(const char* name, std::uint32_t version) noexcept;
     IPluginInterface* QueryInterface(const char* name) noexcept override;
     bool AddInterface(const char* name, IPluginInterface* api) noexcept override;
     IPluginInterface* RemoveInterface(const char* name) noexcept override;

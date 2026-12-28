@@ -3,6 +3,7 @@
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
 #include "orm/TintMaskInterface.h"
+#include "orm/TintAPI.h"
 
 namespace {
 using namespace orm;
