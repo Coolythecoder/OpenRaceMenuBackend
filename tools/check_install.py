@@ -16,6 +16,9 @@ MASTERS = ("RaceMenu.esp", "RaceMenuPlugin.esp")
 DISPLAY = "Textures/Interface/OpenRaceMenuBackend/ORMBackendSculpt.dds"
 BLANK = "Textures/Interface/OpenRaceMenuBackend/ORMEmptyOverlay.dds"
 PLUGIN_FILES = tuple(f"SKSE/Plugins/{s}.dll" for s in DLLS)
+STANDARD_BRIDGE = "SKSE/Plugins/OpenRaceMenuNative.dll"
+COMPAT_BRIDGE = "SKSE/Plugins/skee64.dll"
+COMPAT_FILES = tuple(COMPAT_BRIDGE if path == STANDARD_BRIDGE else path for path in PLUGIN_FILES)
 COMMON_FILES = tuple(f"Scripts/{s}.pex" for s in SCRIPTS) + (DISPLAY, BLANK)
 RUNTIME = PLUGIN_FILES + COMMON_FILES
 
@@ -642,19 +645,31 @@ class Report:
 
     def compare_fomod(self, root, package):
         self.compare(root, COMMON_FILES, package, "Common/")
-        # Compare whole sets. Checking each DLL against either variant would accept a mixed install.
+        compat = (root / COMPAT_BRIDGE).exists()
+        if compat and (root / STANDARD_BRIDGE).exists():
+            self.errors.append("Both OpenRaceMenuNative.dll and skee64.dll are present. Enable only one bridge.")
+            return
+        # The filename alone cannot establish that this is our bridge.
+        # Require an exact match for all three DLLs from a single selection.
+        files = COMPAT_FILES if compat else PLUGIN_FILES
+        suffix = "Compat/" if compat else "/"
         matches = []
-        for folder, version in (("Legacy/", "1.5.97"), ("Modern/", "1.6.640 through 1.7.x")):
+        for folder, version in (("Legacy", "1.5.97"), ("Modern", "1.6.640 through 1.7.x")):
             candidate = Report()
-            candidate.compare(root, PLUGIN_FILES, package, folder)
+            candidate.compare(root, files, package, folder + suffix)
             if not candidate.errors:
                 matches.append(version)
         if len(matches) != 1:
+            if compat:
+                self.errors.append("Unable to verify skee64.dll as the matching compatibility bridge. "
+                                   "Do not install original RaceMenu or rename the standard bridge.")
             self.errors.append("Expected exactly one matching FOMOD runtime. Check all three backend DLLs "
                                "for missing files, overrides or a mix of Skyrim versions.")
             return
-        self.matched += len(PLUGIN_FILES)
+        self.matched += len(files)
         self.notes.append(f"All three DLLs match the FOMOD selection for Skyrim {matches[0]}.")
+        if compat:
+            self.notes.append("Verified skee64.dll against the FOMOD compatibility bridge.")
 
 
 def check_obody_script(report, path):
@@ -753,6 +768,9 @@ def check(root, profile=None, package=None, addon=None, *, check_refs=False, fro
             master_prefix = "Masters/"
     else:
         report.compare(root, names, package)
+        if (root / COMPAT_BRIDGE).exists():
+            report.errors.append("Unverified skee64.dll. Supply the matching FOMOD with --package to check "
+                                 "the compatibility bridge. Do not install both bridge filenames.")
     menu_files(report, root, frontend is not None)
     if frontend is not None:
         check_frontend(report, root, frontend)
@@ -761,8 +779,6 @@ def check(root, profile=None, package=None, addon=None, *, check_refs=False, fro
             editor_result(report, logs, package)
         except (OSError, ValueError) as ex:
             report.warnings.append(f"Editor log unavailable ({ex})")
-    if (root / "SKSE/Plugins/skee64.dll").exists():
-        report.errors.append("skee64.dll is present. The independent backend will defer to it.")
     for name in ("OpenBodyMorph.dll", "OpenBodyMorphNative.dll"):
         if (root / "SKSE/Plugins" / name).exists():
             report.warnings.append(f"{name} is present. Check for a second body morph provider.")
@@ -853,7 +869,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True, help="Visible Skyrim Data directory")
     parser.add_argument("--plugins", type=Path, help="Active Skyrim SE plugins.txt")
-    parser.add_argument("--package", type=Path, help="Standalone ZIP or combined FOMOD with optional masters")
+    parser.add_argument("--package", type=Path, help="Standalone ZIP or combined FOMOD. The FOMOD is required "
+                        "to verify the optional skee64.dll bridge.")
     parser.add_argument("--masters", type=Path, help="Optional masters ZIP for active ESP and SEQ checks")
     parser.add_argument("--frontend", type=Path, help="Check loose interface files against the OpenRaceMenu 1.0.1 ZIP")
     parser.add_argument("--logs", type=Path, help="SKSE log folder for editor delivery, Sculpt entry and the OBody exchange")

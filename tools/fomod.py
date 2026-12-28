@@ -1,7 +1,12 @@
-"""Assemble one mod-manager installer from the three verified Data archives."""
+"""Assemble the verified Data archives and alternate bridges into one installer."""
 from pathlib import Path
 from xml.etree import ElementTree as XML
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+
+BRIDGE = "SKSE/Plugins/OpenRaceMenuNative.dll"
+FILENAME_BRIDGE = "SKSE/Plugins/skee64.dll"
+PLUGINS = {BRIDGE, "SKSE/Plugins/OpenRaceMenu.dll", "SKSE/Plugins/OpenRaceMenuBackend.dll"}
 
 
 def installer_name(version):
@@ -24,7 +29,7 @@ def payload(archive):
     return files
 
 
-def verify(path, version, modern, legacy, masters):
+def verify(path, version, modern, legacy, masters, compatibility):
     """Resolve each choice from the packaged XML and compare the resulting Data trees."""
     with ZipFile(path) as archive:
         files = payload(archive)
@@ -33,13 +38,26 @@ def verify(path, version, modern, legacy, masters):
     assert info.find("Version").get("MachineVersion") == version
     runtime, optional = config.findall("./installSteps/installStep/optionalFileGroups/group")
     assert runtime.get("type") == "SelectExactlyOne" and optional.get("type") == "SelectAny"
-    newer, older = runtime.findall("./plugins/plugin")
-    assert "1.6.640" in newer.get("name") and "1.5.97" in older.get("name")
+    choices = runtime.findall("./plugins/plugin")
+    sources = ("Modern", "Legacy", "ModernCompat", "LegacyCompat")
+    assert len(choices) == len(sources)
     extra, = optional.findall("./plugins/plugin")
-    assert all(p.find("typeDescriptor/type").get("name") == "Optional" for p in (newer, older, extra))
-    assert not config.findall(".//file") and len(config.findall(".//folder")) == 4
+    assert all(p.find("typeDescriptor/type").get("name") == "Optional" for p in (*choices, extra))
+    assert not config.findall(".//file") and len(config.findall(".//folder")) == len(choices) + 2
+    assert config.find("requiredInstallFiles/folder").get("source") == "Common"
+    assert extra.find("files/folder").get("source") == "Masters"
     used = set()
-    for choice, reference in ((newer, modern), (older, legacy)):
+    for choice, source in zip(choices, sources):
+        assert choice.find("files/folder").get("source") == source
+        target = source.removesuffix("Compat")
+        assert ("1.6.640" if target == "Modern" else "1.5.97") in choice.get("name")
+        reference = (modern if target == "Modern" else legacy).copy()
+        if source != target:
+            assert "Filename compatibility" in choice.get("name")
+            del reference[BRIDGE]
+            reference[FILENAME_BRIDGE] = compatibility[target]
+        else:
+            assert "Standard" in choice.get("name")
         for enable in (False, True):
             folders = config.findall("requiredInstallFiles/folder") + choice.findall("files/folder")
             if enable:
@@ -60,7 +78,7 @@ def verify(path, version, modern, legacy, masters):
     assert used == files.keys(), "Unreferenced installer files"
 
 
-def build_installer(directory, version):
+def build_installer(directory, version, compatibility):
     if not __debug__:
         raise RuntimeError("Run without -O for package verification")
     base = "OpenRaceMenuBackend-" + version
@@ -70,11 +88,21 @@ def build_installer(directory, version):
         legacy = payload(archive)
     with ZipFile(directory / (base + "-masters.zip")) as archive:
         masters = payload(archive)
-    dlls = {f"SKSE/Plugins/{name}.dll" for name in
-            ("OpenRaceMenu", "OpenRaceMenuBackend", "OpenRaceMenuNative")}
-    if modern.keys() != legacy.keys() or {n for n in modern if modern[n] != legacy[n]} != dlls:
+    if modern.keys() != legacy.keys() or {n for n in modern if modern[n] != legacy[n]} != PLUGINS:
         raise ValueError("The two runtime packages must differ only in the three SKSE plugins")
-    if masters.keys() & modern.keys():
+    if ({n for n in modern if n.lower().endswith(".dll")} != PLUGINS or
+            any(not package[n] for package in (modern, legacy) for n in PLUGINS)):
+        raise ValueError("Unexpected standard SKSE plugin set")
+    if (not isinstance(compatibility, dict) or compatibility.keys() != {"Modern", "Legacy"} or
+            any(not isinstance(b, bytes) or not b for b in compatibility.values()) or
+            compatibility["Modern"] == compatibility["Legacy"] or
+            any(b == package[n] for b in compatibility.values() for package in (modern, legacy) for n in PLUGINS)):
+        raise ValueError("Expected two distinct, dedicated filename compatibility bridges")
+    required = {"RaceMenu.esp", "RaceMenuPlugin.esp", "SEQ/RaceMenu.seq", "SEQ/RaceMenuPlugin.seq"}
+    if {n for n in masters if not n.startswith("docs/")} != required or any(
+            n.lower().endswith(".dll") for n in masters):
+        raise ValueError("Unexpected optional masters payload")
+    if set(map(str.casefold, masters)) & set(map(str.casefold, modern)):
         raise ValueError("Optional masters would overwrite a required file")
     info = f"""<fomod>
   <Name>OpenRaceMenuBackend</Name>
@@ -86,9 +114,13 @@ def build_installer(directory, version):
     config = Path(__file__).with_name("ModuleConfig.xml").read_text(encoding="utf-8")
     files = {"fomod/info.xml": info.encode(), "fomod/ModuleConfig.xml": config.encode()}
     for name, content in modern.items():
-        if name in dlls:
-            files["Modern/" + name] = content
-            files["Legacy/" + name] = legacy[name]
+        if name in PLUGINS:
+            for target, package in (("Modern", modern), ("Legacy", legacy)):
+                files[target + "/" + name] = package[name]
+                if name == BRIDGE:
+                    files[target + "Compat/" + FILENAME_BRIDGE] = compatibility[target]
+                else:
+                    files[target + "Compat/" + name] = package[name]
         else:
             files["Common/" + name] = content
     files.update({"Masters/" + name: data for name, data in masters.items()})
@@ -96,4 +128,4 @@ def build_installer(directory, version):
     with ZipFile(path, "w") as archive:
         for name in sorted(files):
             archive.writestr(ZipInfo(name), files[name], compress_type=ZIP_DEFLATED)
-    verify(path, version, modern, legacy, masters)
+    verify(path, version, modern, legacy, masters, compatibility)

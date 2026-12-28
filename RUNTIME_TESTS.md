@@ -2,6 +2,20 @@
 
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
+## 1.2.3 DDNG and Poser Hotkeys Plus
+
+**Offline evidence.** The bounded Papyrus host ran the original [DDNG nightly](https://github.com/IHateMyKite/DeviousDevicesNG/releases/tag/nightly-20261012) `CheckNativePlugins`. With the compatibility bridge resident, Windows `LoadLibraryA("skee64.dll")` returned the same module and `FreeLibrary` released the probe reference. Both runtime builds passed with Mfg Fix simulated present and absent. The Standard layout reproduced the missing-provider warning. These tests do not initialize SKSE inside Skyrim.
+
+The English and Japanese quests from Poser Hotkeys Plus SSE 2.5.1 (SKSE 2.0.17) checked the exact DLL path and accepted the packaged NiOverride script version 8. Version 5 failed and 6 passed. The test host exercised 12 apply/reset cases per language and bridge with simulated game, JContainers and node services. The quest's separate 1.5.97 Address Library probe failed when that file was absent. No third-party scripts are bundled. The repeatable DDNGProbe test compiles independent checks, and the loader and client tests exercise the built DLLs.
+
+**In-game checks pending**
+
+1. Run the [installer checks](#repeating-the-installer-checks-on-123). Choose Filename compatibility for your runtime. Keep original RaceMenu, private DLL patches, the Standard bridge and any old DDNG override disabled.
+2. Confirm `OpenRaceMenuBackend filename compatibility active via skee64.dll` and `Registered the CharGen Scaleform provider` in the backend log. Check the SKSE log for one `skee` plugin.
+3. Start with unmodified DDNG and its requirements. Check for a missing-DLL warning, equip a pair of heels with an offset, remove them and verify the feet return to their original height. Repeat after save and reload.
+4. With the matching Poser build and dependencies, check the MCM for NiOverride, apply a pose, change position, rotation and scale, then clear the pose and reset all three. Verify the actor returns to the original transform. Use 1.5.97 for the tested 2.5.1 script.
+5. On a separate Standard profile confirm OBody, tattoos, Sculpt and existing-save import still work. Capture the runtime, mod versions, exact warnings and SKSE and backend logs on failure.
+
 ## 1.2.2 save import and editor rebuilds
 
 **Offline checks.** The 1.2.1 log from Skyrim 1.5.97 recorded zero of 52,612 SKEE records imported. The last record was `4F565256 v2` (OVRV). The old reader reported a truncated record on a synthetic stream with the same count and a version 2 texture ID. The corrected reader imported all 52,612 synthetic records. The original co-save was unavailable. MenuInterop exercised the pinned OpenRaceMenu 1.0.1 scripts with 128 retained paints and one addition. Filtering reduced existing path reads from 16,512 to 128 while preserving all 129 choices and one initial hair request. These counts do not measure gameplay latency.
@@ -10,10 +24,10 @@ The [DDNG nightly](https://github.com/IHateMyKite/DeviousDevicesNG/releases/tag/
 
 **In-game checks pending on both builds**
 
-1. Follow the [installer checks](#repeating-the-installer-checks-on-122) and confirm `OpenRaceMenuBackend v1-2-2-0`. Keep the original mod list and a backup of the matching pre-migration save pair. Use a disposable profile.
+1. Follow the [installer checks](#repeating-the-installer-checks-on-123) and confirm the installed backend version. Keep the original mod list and a backup of the matching pre-migration save pair. Use a disposable profile.
 2. Load a copy of the original RaceMenu save. Check `SKEE co-save` for imported, unresolved, skipped and rejected counts. If the import fails, preserve the exact log and stop before saving. Otherwise verify textures, opacity, body shape and equipment before opening the editor. Save in a new slot, restart and compare again.
 3. Time a sex change from input until the editor responds. Repeat in both directions and after reopening. Check hair color, paints, tint slots and sliders each time. Compare `Editor ChangeSex`, `Editor RSM_Reinitialized` and `Editor RSM_AddWarpaints` lines. A rebuild can legitimately send zero paint rows. The first publication in a new movie must send the available catalog again.
-4. With DDNG, verify heel offsets and their removal before and after enabling the [generated override](tools/DDNG.md). Check that only the missing-provider warning changes. With Poser Hotkeys Plus, record the version and exact warning. Apply a pose, adjust actor position, clear the pose and verify position restoration. Keep the SKSE log and the read-only probe output if available.
+4. With DDNG, verify heel offsets and their removal before and after enabling the legacy 1.2.2 generated override. Check that only the missing-provider warning changes. With Poser Hotkeys Plus, record the version and exact warning. Apply a pose, adjust actor position, clear the pose and verify position restoration. Keep the SKSE log and the read-only probe output if available.
 
 ## 1.2.1 direct API and custom head parts
 
@@ -51,14 +65,14 @@ Both 1.1.0 Release builds passed the off-screen Sculpt retest on 27 December 202
 
 **In-game checks on 27 December 2026.** On 1.5.97 in Eldergleam NG, all three bundled DLLs loaded, Sculpt accepted three mirrored actions and a restart restored all 275 saved offsets. All 275 live vertices matched when loading closed. Ten seconds later 206 matched exactly, 69 differed and none had reverted to neutral. The tester confirmed the appearance. On 1.7.104 in Vortex the tester confirmed the editor worked and the log recorded four mirrored actions. Vortex supplied the upstream interface companion alongside the 1.1 backend and bridge. That session did not test the bundled modern companion.
 
-### Repeating the installer checks on 1.2.2
+### Repeating the installer checks on 1.2.3
 
 Use fresh test profiles to avoid carrying over files from another choice.
 
-1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.2-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
+1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.3-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one of the four choices can be selected.
 2. Leave the compatibility masters unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
-3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Compare each install with the corresponding standalone build and optional masters package.
-4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-2-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
+3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Use `tools/check_install.py` with `--package` pointing to the FOMOD. Verify each runtime with both Standard and Filename compatibility. Only the selected bridge should be present.
+4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-3-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
 
 ## 1.0.2 SMP hair and Mod Organizer
 

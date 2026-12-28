@@ -4,21 +4,35 @@
     <folder source="Common" destination="" />
   </requiredInstallFiles>
   <installSteps order="Explicit">
-    <installStep name="Choose your Skyrim version">
+    <installStep name="Choose your Skyrim version and bridge">
       <optionalFileGroups order="Explicit">
-        <group name="SkyrimSE.exe version" type="SelectExactlyOne">
+        <group name="Select one build for your SkyrimSE.exe version" type="SelectExactlyOne">
           <plugins order="Explicit">
-            <plugin name="Skyrim 1.6.640 through 1.7.x">
-              <description>Use the matching SKSE and Address Library. Install OpenRaceMenu 1.0.1 for the interface and let this backend win the DLL conflict. Includes the separate 3D model in the preset browser.</description>
+            <plugin name="Skyrim 1.6.640 through 1.7.x - Standard">
+              <description>Use the matching SKSE and Address Library. Install OpenRaceMenu 1.0.1 for the interface and let this backend win the DLL conflict. Includes the separate 3D model in the preset browser. Uses OpenRaceMenuNative.dll. Disable original RaceMenu and any previous skee64.dll.</description>
               <files>
                 <folder source="Modern" destination="" />
               </files>
               <typeDescriptor><type name="Optional" /></typeDescriptor>
             </plugin>
-            <plugin name="Skyrim 1.5.97 only">
-              <description>Use SKSE 2.0.20 and the Special Edition Address Library. Install OpenRaceMenu 1.0.1 for the interface and let this backend win the DLL conflict. Sculpt and applying presets work without the separate 3D preset model.</description>
+            <plugin name="Skyrim 1.5.97 only - Standard">
+              <description>Use SKSE 2.0.20 and the Special Edition Address Library. Install OpenRaceMenu 1.0.1 for the interface and let this backend win the DLL conflict. Sculpt and applying presets work without the separate 3D preset model. Uses OpenRaceMenuNative.dll. Disable original RaceMenu and any previous skee64.dll.</description>
               <files>
                 <folder source="Legacy" destination="" />
+              </files>
+              <typeDescriptor><type name="Optional" /></typeDescriptor>
+            </plugin>
+            <plugin name="Skyrim 1.6.640 through 1.7.x - Filename compatibility for DDNG / Poser Hotkeys Plus">
+              <description>Installs the backend bridge as skee64.dll for DDNG and Poser Hotkeys Plus. Filename checks tested offline. Use a Poser version compatible with your Skyrim runtime. Disable original RaceMenu, the old OpenRaceMenuNative.dll bridge and any separate DDNG override. Mods that patch private offsets in the original DLL can crash the game. Disable those mods before using this option. Use matching SKSE and Address Library versions. Keep the OpenRaceMenu 1.0.1 interface and let this backend win the DLL conflict.</description>
+              <files>
+                <folder source="ModernCompat" destination="" />
+              </files>
+              <typeDescriptor><type name="Optional" /></typeDescriptor>
+            </plugin>
+            <plugin name="Skyrim 1.5.97 only - Filename compatibility for DDNG / Poser Hotkeys Plus">
+              <description>Installs the backend bridge as skee64.dll for DDNG and Poser Hotkeys Plus. Filename checks tested offline. Use a Poser version compatible with your Skyrim runtime. Disable original RaceMenu, the old OpenRaceMenuNative.dll bridge and any separate DDNG override. Mods that patch private offsets in the original DLL can crash the game. Disable those mods before using this option. Use SKSE 2.0.20 and the Special Edition Address Library. Keep the OpenRaceMenu 1.0.1 interface and let this backend win the DLL conflict. The separate 3D preset model is disabled.</description>
+              <files>
+                <folder source="LegacyCompat" destination="" />
               </files>
               <typeDescriptor><type name="Optional" /></typeDescriptor>
             </plugin>

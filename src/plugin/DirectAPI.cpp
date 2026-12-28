@@ -5,7 +5,7 @@
 #include <array>
 #include <atomic>
 #include <bit>
-#include <REX/W32/KERNEL32.h>
+#include "../companion/BridgeIdentity.h"
 
 namespace {
 std::atomic<orm::Interfaces*> active{};
@@ -20,7 +20,7 @@ extern "C" __declspec(dllexport) IPluginInterface* ORM_GetInterface_v1(
     const char* name, std::uint32_t version) noexcept
 {
     auto* services = active.load(std::memory_order_acquire);
-    if (!services || REX::W32::GetModuleHandleW(L"skee64.dll")) return nullptr;
+    if (!services || orm::bridge::provider()==orm::bridge::Provider::conflict) return nullptr;
     return services->builtin(name, version);
 }
 

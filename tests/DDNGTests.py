@@ -1,4 +1,4 @@
-"""Compile an independent desktop dependency check and exercise the local override."""
+"""Exercise desktop filename checks and the legacy DDNG override."""
 from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -29,6 +29,12 @@ def warnings(raw, installed):
 
 def test(compiler, folder):
     stubs = {
+        'MiscUtil': 'ScriptName MiscUtil Hidden Native\nBool Function FileExists(String path) Global Native',
+        'PoserProbe': '''ScriptName PoserProbe Hidden
+Bool Function CheckNiOverride() Global
+    Return MiscUtil.FileExists("Data/SKSE/Plugins/skee64.dll") && NiOverride.GetScriptVersion() >= 6
+EndFunction
+''',
         'zadBaseDeviceQuest': 'ScriptName zadBaseDeviceQuest Extends Quest',
         'zadNativeFunctions': 'ScriptName zadNativeFunctions Hidden Native\n'
                               'Bool Function PluginInstalled(String filename) Global Native',
@@ -49,9 +55,18 @@ EndFunction
     for name, text in stubs.items():
         (folder / (name + '.psc')).write_text(text, encoding='utf-8')
     src = ROOT / 'scripts'
-    subprocess.run([str(compiler), '--game=skyrim', '--ignorecwd', '--enable-debug-info=0',
-                    '--async-write=0', '-i', f'{folder};{src / "imports"}', '-f', str(src / 'flags.flg'),
-                    '-o', str(folder), str(folder / 'zadBQ00.psc')], check=True, timeout=60)
+    for source in ('zadBQ00.psc', 'PoserProbe.psc'):
+        subprocess.run([str(compiler), '--game=skyrim', '--ignorecwd', '--enable-debug-info=0',
+                        '--async-write=0', '-i', f'{folder};{src};{src / "imports"}', '-f', str(src / 'flags.flg'),
+                        '-o', str(folder), str(folder / source)], check=True, timeout=60)
+    poser = Script('PoserProbe.pex', (folder / 'PoserProbe.pex').read_bytes(), instructions=True)
+    nio = Script('NiOverride.pex', (folder.parent / 'scripts/NiOverride.pex').read_bytes(), instructions=True)
+    for present in (False, True):
+        def native(target, method, path):
+            assert (target, method, path) == ('miscutil', 'fileexists', 'Data/SKSE/Plugins/skee64.dll')
+            return present
+        host = Host({poser.name: poser, nio.name: nio}, poser.name, native)
+        assert host.call('CheckNiOverride') == present
     path = folder / 'zadBQ00.pex'
     raw = path.read_bytes()
     report = inspect(path)

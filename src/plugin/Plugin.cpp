@@ -10,6 +10,7 @@
 #include "CharacterService.h"
 #include "MenuEvents.h"
 #include "body/Body.h"
+#include "../companion/BridgeIdentity.h"
 
 #include <REX/W32/KERNEL32.h>
 
@@ -19,6 +20,20 @@ bool orm::plugin::backendEnabled{};
 namespace {
 orm::Interfaces services;
 std::atomic<bool> available{};
+std::atomic<bool> awaitingBridge{};
+
+// SKSE can reject and unload a DLL before post-load. A conflicting file
+// still makes discovery ambiguous even if neither bridge remains loaded.
+orm::bridge::Provider startupProvider()
+{
+    using orm::bridge::Provider;
+    const auto loaded=orm::bridge::provider();
+    if (loaded!=Provider::standard) return loaded;
+    const auto dir=std::filesystem::path(REL::Module::get().filePath().data()).parent_path();
+    std::error_code ec;
+    if (std::filesystem::exists(dir/"Data/SKSE/Plugins/skee64.dll",ec) || ec) return Provider::conflict;
+    return Provider::standard;
+}
 
 void registerInterfaces()
 {
@@ -63,10 +78,15 @@ void onMessage(SKSE::MessagingInterface::Message* message)
         return;
     }
     // Wait for all plugins so the decision is independent of DLL load order.
-    if (REX::W32::GetModuleHandleW(L"skee64.dll")) {
-        SKSE::log::warn("RaceMenu detected. Leaving CharGen to skee64.dll.");
+    awaitingBridge=false;
+    const auto provider=startupProvider();
+    if (provider==orm::bridge::Provider::conflict) {
+        available=false;
+        SKSE::log::warn("Foreign, duplicate, unloaded or incompatible skee64.dll detected. Leaving CharGen disabled.");
         return;
     }
+    if (provider==orm::bridge::Provider::filename)
+        SKSE::log::info("OpenRaceMenuBackend filename compatibility active via skee64.dll");
     registerInterfaces();
     orm::plugin::installState();
     orm::plugin::body::onMessage(*message);
@@ -89,10 +109,19 @@ void onMessage(SKSE::MessagingInterface::Message* message)
 
 }  // namespace
 
+extern "C" __declspec(dllexport) void ORM_BridgeReady_v1() noexcept
+{
+    if (awaitingBridge && orm::bridge::provider()==orm::bridge::Provider::filename &&
+        awaitingBridge.exchange(false)) {
+        try { registerInterfaces(); }
+        catch (...) { SKSE::log::warn("Early registration failed. Retrying at post-load."); }
+    }
+}
+
 extern "C" __declspec(dllexport) void ORM_Exchange_v1(std::uint32_t type, void* data,
     std::uint32_t size, const char* sender) noexcept
 {
-    if (!available || REX::W32::GetModuleHandleW(L"skee64.dll")) return;
+    if (!available || orm::bridge::provider()==orm::bridge::Provider::conflict) return;
     static orm::OBodyInterfaces clients(services, orm::plugin::body::obodyAPI());
     if (clients.exchange(type, data, size, sender)) {
         SKSE::log::info("Provided native interfaces to {}", sender ? sender : "unknown client");
@@ -124,10 +153,8 @@ SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* skse)
         cfg.loaded[0],cfg.loaded[1],cfg.loaded[2],cfg.earlyRegistration);
     for (const auto& warning : cfg.warnings) SKSE::log::warn("INI: {}",warning);
     if (cfg.earlyRegistration) {
-        std::error_code ec;
-        auto dir=std::filesystem::path(REL::Module::get().filePath().data()).parent_path();
-        if (!REX::W32::GetModuleHandleW(L"skee64.dll") &&
-            !std::filesystem::exists(dir/"Data/SKSE/Plugins/skee64.dll",ec) && !ec) registerInterfaces();
+        if (startupProvider()!=orm::bridge::Provider::conflict) registerInterfaces();
+        else awaitingBridge=true;
     }
     return messaging->RegisterListener(onMessage);
 }

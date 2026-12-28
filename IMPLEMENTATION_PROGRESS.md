@@ -9,6 +9,10 @@ The audit began with 0.8.0. Comparison with its archived source found no missing
 
 On 21 December 2026 a Skyrim 1.7.104 and SKSE 2.3.1 session with matching Build 8 files recorded a native BodyMorph v5 connection for OBody, player mesh updates, preset load, node-scale slider registration, a seven-part Sculpt session and a subsequent co-save. The optional masters were active and a separately repacked copy of the RaceMenu assets was present. The original mod had been uninstalled. That run cannot establish independence from the original assets. See [runtime evidence](RUNTIME_TESTS.md#archive-provenance).
 
+## 1.2.3 DDNG and Poser Hotkeys Plus
+
+The FOMOD selects one build of `NativeBridge.cpp`. Both retain the SKSE name `skee` and the SKEE import handler. The optional build exports a versioned record with a runtime identifier and readiness flag. The backend checks that record before activating alongside `skee64.dll`. Optional early registration can resume when the bridge loads second. A conflicting file left after a failed load blocks activation at post-load. The installer checker verifies the chosen DLLs against the same package. [Offline probes and live checklist](RUNTIME_TESTS.md#123-ddng-and-poser-hotkeys-plus).
+
 ## 1.2.2 save import and editor rebuilds
 
 The [SE override writer](https://github.com/expired6978/SKSE64Plugins/blob/7ffff9afb35ce9cae5e26f8bdbf86367b75e29b8/skee/OverrideInterface.h#L233-L236) labels its third override revision 2. Its [string table](https://github.com/expired6978/SKSE64Plugins/blob/7ffff9afb35ce9cae5e26f8bdbf86367b75e29b8/skee/StringTable.h#L143-L147) supplies 32-bit IDs. The importer now handles those references and earlier explicit IDs while retaining the local ACTM literal encoding. Checks for invalid IDs, record boundaries and input limits remain in force. No save writer changed.

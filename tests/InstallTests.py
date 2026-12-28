@@ -380,11 +380,12 @@ def fomod_test(root):
         for name in MASTERS:
             output.writestr(name, plugin("Skyrim.esm"))
             output.writestr("SEQ/" + Path(name).stem + ".seq", b"x")
-    build_installer(root, version)
+    compatibility = {"Modern": b"ae-compat", "Legacy": b"se-compat"}
+    build_installer(root, version, compatibility)
     with ZipFile(archive, "a") as output:
         output.writestr("Common/../../outside", b"ignored")
     with ZipFile(archive) as package:
-        for content, runtime in ((b"ae", "1.6.640"), (b"se", "1.5.97")):
+        for folder, content, runtime in (("Modern", b"ae", "1.6.640"), ("Legacy", b"se", "1.5.97")):
             for name in RUNTIME[:3]:
                 put(data / name, content)
             before = snapshot(root)
@@ -393,6 +394,46 @@ def fomod_test(root):
             assert any("FOMOD selection for Skyrim " + runtime in note for note in result.notes)
             assert any("cannot verify runtime behavior of the supplied 1.1.0" in note for note in result.notes)
             assert snapshot(root) == before
+            put(data / "SKSE/Plugins/OpenRaceMenuNative.dll", compatibility[folder])
+            assert check(data, package=package).errors
+            put(data / "SKSE/Plugins/OpenRaceMenuNative.dll", content)
+
+            # Build the alternate install without ever placing a second
+            # bridge in the standard fixture. The runtime name alone is
+            # insufficient to distinguish the compatibility binary.
+            alternate = root / folder / "Data"
+            for name in FRONTEND + RUNTIME:
+                if name != "SKSE/Plugins/OpenRaceMenuNative.dll":
+                    put(alternate / name, content if name.endswith(".dll") else b"x")
+            bridge = alternate / "SKSE/Plugins/skee64.dll"
+            put(bridge, compatibility[folder])
+            before = snapshot(root)
+            result = check(alternate, package=package)
+            assert not result.errors and result.matched == len(RUNTIME)
+            assert any("FOMOD selection for Skyrim " + runtime in note for note in result.notes)
+            assert any("Verified skee64.dll" in note for note in result.notes)
+            assert any("Unverified skee64.dll" in err for err in check(alternate).errors)
+            with ZipFile(standalone) as reference:
+                assert any("Unverified skee64.dll" in err for err in check(alternate, package=reference).errors)
+            assert snapshot(root) == before
+            for name in MASTERS:
+                put(alternate / name, plugin("Skyrim.esm"))
+                put(alternate / "SEQ" / (Path(name).stem + ".seq"))
+            result = check(alternate, package=package)
+            assert not result.errors and result.matched == len(RUNTIME) + 4
+            other = "Legacy" if folder == "Modern" else "Modern"
+            for invalid in (b"", b"unknown", content, compatibility[other]):
+                put(bridge, invalid)
+                result = check(alternate, package=package)
+                assert any("skee64.dll" in err for err in result.errors)
+                assert not any("Verified skee64.dll" in note for note in result.notes)
+            put(bridge, compatibility[folder])
+            put(alternate / RUNTIME[0], b"se" if folder == "Modern" else b"ae")
+            assert any("exactly one matching" in err for err in check(alternate, package=package).errors)
+            put(alternate / RUNTIME[0], content)
+            put(alternate / "SKSE/Plugins/OpenRaceMenuNative.dll", content)
+            assert any("Both OpenRaceMenuNative.dll and skee64.dll" in err
+                       for err in check(alternate, package=package).errors)
         put(data / MASTERS[0], plugin("Skyrim.esm"))
         put(data / "SEQ/RaceMenu.seq")
         assert check(data, package=package).matched == len(RUNTIME) + 2
@@ -409,7 +450,7 @@ def fomod_test(root):
     with ZipFile(standalone, "a") as output:
         output.writestr("Scripts/Extra.pex", b"unexpected")
     try:
-        build_installer(root, version)
+        build_installer(root, version, compatibility)
     except ValueError as error:
         assert "differ only" in str(error)
     else:

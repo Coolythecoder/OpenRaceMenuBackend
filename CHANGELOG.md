@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3
+
+- Added a choice of Standard or Filename compatibility for each runtime in the combined installer. The latter supplies the native `skee` bridge as `skee64.dll` for the DDNG and Poser Hotkeys Plus checks. No separate script patch is needed.
+- Added checks for a mixed installation, unloaded or foreign DLLs, mismatched builds and conflicting bridges. The install checker verifies the optional DLL against its matching FOMOD.
+- Retained the legacy DDNG generator in source only. Disable an existing generated override when switching to the new mode.
+
 ## 1.2.2
 
 - Read version 2 SKEE texture references as string IDs on legacy SE saves. Malformed or missing references still reject the import.

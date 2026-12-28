@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(OpenRaceMenuBackend VERSION 1.2.2 LANGUAGES CXX)
+project(OpenRaceMenuBackend VERSION 1.2.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -220,21 +220,26 @@ if(ORM_BUILD_PLUGIN)
     target_link_options(OpenRaceMenuBackend PRIVATE "/MAP:${CMAKE_CURRENT_BINARY_DIR}/OpenRaceMenuBackend-${PROJECT_VERSION}.map")
     target_compile_options(OpenRaceMenuBackend PRIVATE /bigobj)
     target_precompile_headers(OpenRaceMenuBackend PRIVATE <RE/Skyrim.h> <SKSE/SKSE.h>)
-    target_compile_definitions(OpenRaceMenuBackend PRIVATE
-        NOMINMAX
+    set(orm_plugin_version
         ORM_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
         ORM_VERSION_MINOR=${PROJECT_VERSION_MINOR}
         ORM_VERSION_PATCH=${PROJECT_VERSION_PATCH})
+    target_compile_definitions(OpenRaceMenuBackend PRIVATE NOMINMAX ${orm_plugin_version})
     orm_warnings(OpenRaceMenuBackend)
-    add_library(OpenRaceMenuNative SHARED src/companion/NativeBridge.cpp)
-    target_link_libraries(OpenRaceMenuNative PRIVATE orm_core CommonLibSSE::CommonLibSSE)
-    target_precompile_headers(OpenRaceMenuNative PRIVATE <RE/Skyrim.h> <SKSE/SKSE.h>)
-    target_compile_definitions(OpenRaceMenuNative PRIVATE
-        NOMINMAX
-        ORM_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
-        ORM_VERSION_MINOR=${PROJECT_VERSION_MINOR}
-        ORM_VERSION_PATCH=${PROJECT_VERSION_PATCH})
-    orm_warnings(OpenRaceMenuNative)
+    foreach(bridge IN ITEMS OpenRaceMenuNative FilenameBridge)
+        add_library(${bridge} SHARED src/companion/NativeBridge.cpp)
+        target_link_libraries(${bridge} PRIVATE orm_core CommonLibSSE::CommonLibSSE)
+        target_precompile_headers(${bridge} PRIVATE <RE/Skyrim.h> <SKSE/SKSE.h>)
+        target_compile_definitions(${bridge} PRIVATE NOMINMAX ${orm_plugin_version})
+        orm_warnings(${bridge})
+    endforeach()
+    # Only the combined installer's opt-in choices include this variant.
+    # Keep it out of both the normal SKSE directory and the test search path.
+    target_compile_definitions(FilenameBridge PRIVATE ORM_FILENAME_BRIDGE)
+    set_target_properties(FilenameBridge PROPERTIES OUTPUT_NAME skee64
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/compat"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/compat"
+        PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/compat")
     install(TARGETS OpenRaceMenuNative RUNTIME DESTINATION SKSE/Plugins COMPONENT Mod)
     install(TARGETS OpenRaceMenuBackend RUNTIME DESTINATION SKSE/Plugins COMPONENT Mod)
     install(FILES config/OpenRaceMenuBackend.ini DESTINATION SKSE/Plugins COMPONENT Mod)
@@ -262,20 +267,24 @@ if(ORM_BUILD_PLUGIN)
         # Test the real export and SDK discovery without initializing Skyrim.
         # Isolate the fixture's name, linker outputs and path from the mod.
         add_library(ClientProvider SHARED tests/ClientProvider.cpp src/plugin/DirectAPI.cpp)
+        target_compile_definitions(ClientProvider PRIVATE ${orm_plugin_version})
         target_link_libraries(ClientProvider PRIVATE orm_core BodyProvider ServicesProvider CommonLibSSE::CommonLibSSE)
         set_target_properties(ClientProvider PROPERTIES OUTPUT_NAME OpenRaceMenuBackend
             RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/client-fixture"
             ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/client-fixture"
             PDB_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/client-fixture")
         add_executable(ClientHost tests/ClientHost.cpp)
+        target_compile_definitions(ClientHost PRIVATE ${orm_plugin_version})
         target_include_directories(ClientHost PRIVATE include)
         target_link_libraries(ClientHost PRIVATE CommonLibSSE::CommonLibSSE)
-        add_dependencies(ClientHost ClientProvider)
+        add_dependencies(ClientHost ClientProvider FilenameBridge OpenRaceMenuNative)
         foreach(target IN ITEMS ClientProvider ClientHost)
             target_compile_options(${target} PRIVATE /bigobj)
             orm_warnings(${target})
         endforeach()
         add_test(NAME ClientHost COMMAND ClientHost "$<TARGET_FILE:ClientProvider>")
+        add_test(NAME ClientFilenameBridge COMMAND ClientHost "$<TARGET_FILE:ClientProvider>"
+            "$<TARGET_FILE:FilenameBridge>" "$<TARGET_FILE:OpenRaceMenuNative>")
         target_sources(TransformProvider PRIVATE src/plugin/Transforms.cpp)
         target_compile_definitions(TransformProvider PRIVATE NOMINMAX)
         # Also exercise a client which destroys an owning vector returned
@@ -311,7 +320,7 @@ if(ORM_BUILD_PLUGIN)
     set(docdir "docs/${PROJECT_NAME}")
     include(src/companion/Frontend.cmake)
     if(ORM_SKYRIM_1597)
-        foreach(plugin IN ITEMS OpenRaceMenuBackend OpenRaceMenuNative OpenRaceMenu)
+        foreach(plugin IN ITEMS OpenRaceMenuBackend OpenRaceMenuNative OpenRaceMenu FilenameBridge)
             target_sources(${plugin} PRIVATE src/companion/LegacyQuery.cpp)
         endforeach()
     endif()
@@ -358,6 +367,7 @@ if(ORM_BUILD_PLUGIN)
         endfunction()
         orm_loader_test(OpenRaceMenuBackend OpenRaceMenuBackend "${PROJECT_VERSION}")
         orm_loader_test(OpenRaceMenuNative skee "${PROJECT_VERSION}")
+        orm_loader_test(FilenameBridge skee "${PROJECT_VERSION}")
         orm_loader_test(OpenRaceMenu OpenRaceMenu "${OPENRM_VERSION}")
         if(ORM_SKYRIM_1597)
             add_subdirectory(tools/sdk)

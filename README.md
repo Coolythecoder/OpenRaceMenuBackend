@@ -1,4 +1,4 @@
-# OpenRaceMenuBackend 1.2.2
+# OpenRaceMenuBackend 1.2.3
 
 An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). It provides character editing, presets, Sculpt, camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use its native, Papyrus and Scaleform interfaces without installing original RaceMenu.
 
@@ -6,25 +6,28 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 
 ## Choosing a download
 
-**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.2-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
+**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.3-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
 
 | Installer choice | Requirements |
 | --- | --- |
 | Skyrim 1.6.640 through 1.7.x | Use matching SKSE and Address Library files. |
 | Skyrim 1.5.97 only (supported) | Use [SKSE 2.0.20](https://skse.silverlock.org/) and the [Special Edition Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444). |
 
-The installer supplies three matching DLLs. Keep them together and let the backend win the conflict with OpenRaceMenu. On 1.5.97, only the separate 3D model in the preset browser is disabled. Preset selection, application, the player in the editor and the Sculpt viewport remain enabled. See the [1.2.2 test checklist](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
+Choose **Filename compatibility for DDNG / Poser Hotkeys Plus** if a mod checks for `skee64.dll`. This installs the backend's own bridge under that filename. Disable any earlier DDNG override and keep the original DDNG and Poser scripts. Use **Standard** for other setups. Both choices register `skee` with SKSE.
+
+**Do not combine the two bridges or use original RaceMenu DLL patches.** A mod that writes to private offsets in the original DLL can crash Skyrim if it finds a different DLL by that name. [Read the compatibility instructions](tools/DDNG.md) before switching. Poser Hotkeys Plus SSE 2.5.1 checks separately for the 1.5.97 Address Library file.
+
+The installer supplies three matching DLLs. Keep them together and let the backend win the conflict with OpenRaceMenu. On 1.5.97, only the separate 3D model in the preset browser is disabled. Preset selection, application, the player in the editor and the Sculpt viewport remain enabled. See the [1.2.3 test checklist](RUNTIME_TESTS.md#123-ddng-and-poser-hotkeys-plus).
 
 **Standalone build outputs** are available for manual packaging and file checks. Use exactly one runtime package if you skip the installer.
 
 | File | Contents |
 | --- | --- |
-| `OpenRaceMenuBackend-1.2.2.zip` | Skyrim 1.6.640 through 1.7.x |
-| `OpenRaceMenuBackend-1.2.2-se-1.5.97.zip` | Skyrim 1.5.97 only |
-| `OpenRaceMenuBackend-1.2.2-masters.zip` | Optional compatibility plugins for either runtime |
-| `OpenRaceMenuBackend-1.2.2-source.zip` | Source and tests for both builds. Keep this outside Data. |
-| `OpenRaceMenuBackend-1.2.2-sdk.zip` | Developer headers and a read-only SKSE 2.0.20 example. Keep this outside Data. |
-| `OpenRaceMenuBackend-1.2.2-ddng-tool.zip` | Optional [DDNG desktop patch generator](tools/DDNG.md). Run outside Skyrim. |
+| `OpenRaceMenuBackend-1.2.3.zip` | Skyrim 1.6.640 through 1.7.x |
+| `OpenRaceMenuBackend-1.2.3-se-1.5.97.zip` | Skyrim 1.5.97 only |
+| `OpenRaceMenuBackend-1.2.3-masters.zip` | Optional compatibility plugins for either runtime |
+| `OpenRaceMenuBackend-1.2.3-source.zip` | Source and tests for both builds. Keep this outside Data. |
+| `OpenRaceMenuBackend-1.2.3-sdk.zip` | Developer headers and a read-only SKSE 2.0.20 example. Keep this outside Data. |
 
 **If an earlier build rejected an original RaceMenu co-save**, retest the original pre-migration save pair in a separate profile. A later save cannot recover records that never imported. See the [1.2.2 migration and editor checks](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
 
@@ -73,7 +76,7 @@ Restart Skyrim after deployment. [See the 0.17.0 example](RUNTIME_TESTS.md#0170-
    OpenRaceMenu's `SKSE/Plugins/OpenRaceMenu.dll`. That companion preserves
    the upstream interface. On 1.6.640 and later it also provides the separate preset model.
    The other two plugins are `OpenRaceMenuBackend.dll` and
-   `OpenRaceMenuNative.dll`. The latter is a small message bridge.
+   one bridge, either `OpenRaceMenuNative.dll` (Standard) or `skee64.dll` (Filename compatibility).
    Keep the included `Textures/Interface/OpenRaceMenuBackend/ORMBackendSculpt.dds`
    at its original resolution and format. It is a blank display surface.
    Keep `ORMEmptyOverlay.dds` alongside it for unused overlay slots.
@@ -111,7 +114,7 @@ optional ESPs for these calls.
 | `RaceMenuPlugin.esp` | 000801 | RaceMenuPlugin node-scale quest and player alias 0 |
 
 Enable the required plugin before its dependents. Each depends only on
-Skyrim.esm. Keep the original RaceMenu BSA, scripts, ESPs and skee64.dll
+Skyrim.esm. Keep the original RaceMenu BSA, scripts, ESPs and original DLL
 disabled. A separate mod such as `Faster Archives - Repacked` can still
 deploy `RaceMenu.bsa` after RaceMenu is removed. An enabled matching ESP
 can load those assets. See the [verified example](RUNTIME_TESTS.md#archive-provenance).
@@ -136,10 +139,11 @@ and checks active compatibility masters against the same archive. Omit
 `--masters` when using the FOMOD.
 
 ```powershell
-python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "OpenRaceMenuBackend-1.2.2-fomod.zip" --references --frontend "<OpenRaceMenu-1.0.1.zip>" --logs "<SKSE log folder>"
+python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "OpenRaceMenuBackend-1.2.3-fomod.zip" --references --frontend "<OpenRaceMenu-1.0.1.zip>" --logs "<SKSE log folder>"
 ```
 
-For standalone builds, pass the selected runtime ZIP to `--package` and
+For filename compatibility, supply the matching FOMOD with `--package` so the checker can verify the bridge byte for byte.
+For standalone builds (Standard only), pass the selected runtime ZIP to `--package` and
 the matching optional masters ZIP to `--masters`.
 
 All switches except `--data` are optional. Use `--frontend` to check 21 loose
@@ -428,7 +432,7 @@ Run `cmake --build --preset plugin-se --target package` for the SE ZIP.
 Direct CMake targets produce unverified ZIPs in each preset's `candidates` folder.
 The [release command](#producing-a-local-candidate) checks the packages and
 writes the results to `build/plugin`. With `--se`, it also creates
-`OpenRaceMenuBackend-1.2.2-fomod.zip`. Each standalone runtime ZIP and the
+`OpenRaceMenuBackend-1.2.3-fomod.zip`. Each standalone runtime ZIP (Standard only) and the
 optional masters ZIP have a Skyrim Data layout. The separate `-source.zip`
 contains the backend source, build files, dependency pins and tests. The build
 does not install anything in the game.

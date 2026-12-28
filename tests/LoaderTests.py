@@ -16,8 +16,28 @@ def pack(major, minor, patch):
     return major << 24 | minor << 16 | patch << 4
 
 
+def check_filename(plugin):
+    # Reproduce the desktop DDNG lookup only after our build is resident.
+    kernel = c.WinDLL("kernel32")
+    kernel.GetModuleHandleW.argtypes = [c.c_wchar_p]
+    kernel.GetModuleHandleW.restype = c.c_void_p
+    kernel.LoadLibraryA.argtypes = [c.c_char_p]
+    kernel.LoadLibraryA.restype = c.c_void_p
+    kernel.FreeLibrary.argtypes = [c.c_void_p]
+    kernel.FreeLibrary.restype = c.c_int
+    assert kernel.GetModuleHandleW("skee64.dll") == plugin._handle
+    probe = kernel.LoadLibraryA(b"skee64.dll")
+    assert probe == plugin._handle and kernel.FreeLibrary(probe)
+    assert kernel.GetModuleHandleW("skee64.dll") == plugin._handle
+
+
 def test(path, name, version, legacy):
     plugin = c.WinDLL(str(Path(path).resolve()))
+    filename = Path(path).name.lower() == "skee64.dll"
+    assert bool(getattr(plugin, "ORM_FilenameBridge_v1", None)) == filename
+    if filename:
+        assert name == "skee"
+        check_filename(plugin)
     direct = getattr(plugin, "ORM_GetInterface_v1", None)
     assert bool(direct) == (name == "OpenRaceMenuBackend")
     if direct:

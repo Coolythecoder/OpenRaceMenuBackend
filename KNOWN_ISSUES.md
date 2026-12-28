@@ -2,11 +2,15 @@
 
 This file tracks limitations of the independent backend. Each release also includes its [parity matrix](PARITY_MATRIX.md) and [manual checks](RUNTIME_TESTS.md).
 
+## 1.2.3 DDNG and Poser Hotkeys Plus
+
+- [Filename compatibility](tools/DDNG.md) satisfies the tested DDNG and Poser 2.5.1 dependency checks offline. Gameplay with both mods is pending. Standard packages still omit `skee64.dll` by design.
+- Do not enable private binary patches for original RaceMenu. They can write to unrelated memory if they recognize only the filename. Keep the original RaceMenu plugin disabled in both modes.
+- The supplied Poser 2.5.1 package also checks for `version-1-5-97-0.bin`. The bridge cannot make that client or its native dependencies compatible with another runtime.
+
 ## 1.2.2 save import and editor rebuilds
 
 - A Skyrim 1.5.97 player saw tattoos even though 1.2.1 rejected the original SKEE section at `OVRV` version 2. Other mods can apply tattoos independently. Verify the import in the log. A new save made after a failed import can lack that data. Retry the untouched original pair in a separate profile.
-- DDNG can report a missing `skee64.dll` even when the NiOverride calls are available. The optional [desktop generator](tools/DDNG.md) targets the two-provider DDNG check. It leaves gameplay logic unchanged. Regenerate after any DDNG or quest override update. Never install the generated override in VR.
-- [Poser Hotkeys Plus SSE](https://www.nexusmods.com/skyrimspecialedition/mods/17743) lists `NiOverride.pex` and `skee64.dll`. Its exact check and actor adjustments remain unverified. Do not rename or add a placeholder DLL. The backend defers to a loaded `skee64.dll`, and native clients can depend on the original binary.
 - The game receives a sex change before the frontend sends its callback. The timing log starts at that callback and cannot measure the earlier work. See [retest instructions](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
 
 ## 1.2.1 direct API and custom head parts

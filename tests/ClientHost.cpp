@@ -4,6 +4,7 @@
 #include "orm/ClientSKSE.h"
 #include "orm/TintMaskInterface.h"
 #include "interop/ServicesWire.h"
+#include "../src/companion/BridgeIdentity.h"
 #include <iostream>
 
 #define REQUIRE(x) do { if (!(x)) { std::cerr << "Failed: " #x << '\n'; return 1; } } while (false)
@@ -11,7 +12,7 @@
 int wmain(int argc, wchar_t** argv)
 {
     using namespace orm;
-    REQUIRE(argc == 2);
+    REQUIRE(argc == 2 || argc == 4);
     REQUIRE(!api::connect() && !api::Client{}.get<IBodyMorphInterface>());
     auto module = REX::W32::LoadLibraryW(argv[1]);
     REQUIRE(module);
@@ -24,6 +25,17 @@ int wmain(int argc, wchar_t** argv)
     const auto query = reinterpret_cast<api::Query>(REX::W32::GetProcAddress(module,api::entryPoint));
     REQUIRE(query && !query("BodyMorph",4) && !query("BodyMorph",0) &&
         !query("BodyMorph",6) && !query(nullptr,0) && !query("Unknown",0));
+    if (argc==4) {
+        const auto bridgeDLL=REX::W32::LoadLibraryW(argv[2]);
+        REQUIRE(bridgeDLL && REX::W32::GetModuleHandleW(L"skee64.dll")==bridgeDLL);
+        auto* id=static_cast<bridge::Identity*>(REX::W32::GetProcAddress(bridgeDLL,"ORM_FilenameBridge_v1"));
+        REQUIRE(id && id->version==bridge::Identity::build && id->runtime==bridge::Identity::target);
+        REQUIRE(!id->ready && !query("BodyMorph",5));
+        // Simulate successful SKSE registration in this isolated test process.
+        // No game services or valid SKSE Load are invoked here.
+        id->ready=true;
+        REQUIRE(bridge::provider()==bridge::Provider::filename && query("BodyMorph",5));
+    }
     auto* body = client.get<IBodyMorphInterface>();
     REQUIRE(body && api::connect().get<IBodyMorphInterface>() == body);
     auto* ref = reinterpret_cast<RE::TESObjectREFR*>(0x14);
@@ -43,6 +55,13 @@ int wmain(int argc, wchar_t** argv)
         !client.get<IOverlayInterface>() && !client.get<IAttachmentInterface>() &&
         !client.get<IItemDataInterface>() && !client.get<interop::TintMaskInterface>());
     REQUIRE(!trace->failed);
+    if (argc==4) {
+        const auto duplicate=REX::W32::LoadLibraryW(argv[3]);
+        REQUIRE(duplicate && !REX::W32::GetProcAddress(duplicate,"ORM_FilenameBridge_v1"));
+        REQUIRE(bridge::provider()==bridge::Provider::conflict && !query("BodyMorph",5));
+        REQUIRE(REX::W32::FreeLibrary(duplicate));
+        REQUIRE(query("BodyMorph",5)==body);
+    }
     std::cout << "Direct client discovered six providers, rejected unavailable or wrong versions "
                  "and round-tripped body and face morphs.\n";
 }
