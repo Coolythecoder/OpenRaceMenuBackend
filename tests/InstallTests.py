@@ -533,10 +533,34 @@ def fomod_test(root):
         raise AssertionError("Incompatible shared payloads must stop the installer build")
 
 
+def bundled_test(root):
+    data = root / "Data"
+    archive = root / "OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip"
+    logs = root / "logs"
+    put(logs / "OpenRaceMenuBackend.log",
+        b"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v1-3-0-0 (Skyrim VR 1.4.15, SKSEVR 2.0.12, VR Address Library 0.328.0)\n")
+    with ZipFile(archive, "w") as output:
+        output.writestr("fomod/ModuleConfig.xml", b"<config/>")
+        for name in RUNTIME + FRONTEND:
+            put(data / name)
+            output.writestr(("VR/" if name.endswith(".dll") else "Common/") + name, b"x")
+    with ZipFile(archive) as package:
+        result = check(data, package=package, logs=logs)
+        assert not result.errors and result.matched == len(RUNTIME) + len(FRONTEND)
+        assert any("FOMOD selection for Skyrim VR 1.4.15" in n for n in result.notes)
+        assert any("version 1.3.0" in n for n in result.notes)
+        put(data / FRONTEND[0], b"unrelated menu")
+        assert any(FRONTEND[0] in e for e in check(data, package=package).errors)
+        put(data / FRONTEND[0])
+        put(data / "SKSE/Plugins/skeevr.dll", b"conflicting bridge")
+        assert any("skeevr.dll" in e for e in check(data, package=package).errors)
+
+
 def main():
     with TemporaryDirectory() as temp:
         root = Path(temp)
         fomod_test(root / "installer")
+        bundled_test(root / "bundled")
         data = root / "Data"
         missing = check(data)
         assert missing.errors

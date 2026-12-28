@@ -49,7 +49,7 @@ def menu_files(report, root, compare):
     if core:
         report.notes.append(
             f"OpenRaceMenu editor incomplete on disk. Missing {len(core)}/11 loose menu resources. "
-            "Install and enable the complete OpenRaceMenu 1.0.1 interface, let it win interface "
+            "Enable the interface included with 1.3 or the matching 1.0.1 UI for older builds, let it win interface "
             "conflicts, keep the three backend DLLs, deploy and restart Skyrim. "
             "Translations or a loaded DLL alone cannot display the editor.")
         if not compare:
@@ -209,7 +209,8 @@ def editor_result(report, directory, package=None):
             incomplete = False
             refreshes = 0
             postponed = submitted = retried = False
-            version = re.fullmatch(r"OpenRaceMenuBackend v(\d+)-(\d+)-(\d+)-\d+(?: \(Skyrim 1\.5\.97\))?", msg)
+            version = re.fullmatch(r"OpenRaceMenuBackend v(\d+)-(\d+)-(\d+)-\d+"
+                                   r"(?: \(Skyrim (?:1\.5\.97|VR 1\.4\.15, SKSEVR 2\.0\.12, VR Address Library 0\.328\.0)\))?", msg)
             opened = closed = delivered = False
             entries = releases = failed = 0
             counts = [0] * 6
@@ -355,7 +356,8 @@ def editor_result(report, directory, package=None):
     if version:
         logged = ".".join(version.groups())
         report.notes.append(f"The latest backend log starts with version {logged}.")
-        target = re.fullmatch(r"OpenRaceMenuBackend-(\d+\.\d+(?:\.\d+)?)(?:-se-1\.5\.97|-fomod)?\.zip",
+        target = re.fullmatch(r"OpenRaceMenuBackend-(?:UI-)?(\d+\.\d+(?:\.\d+)?)"
+                              r"(?:-se-1\.5\.97|-(?:public-preview-)?fomod)?\.zip",
                               Path(package.filename or "").name, re.I) if package else None
         if target:
             expected = target[1] if target[1].count(".") == 2 else target[1] + ".0"
@@ -613,8 +615,8 @@ def presentation_only(reference, deployed):
         return False
 
 
-def check_frontend(report, root, package):
-    wanted = {path.casefold(): path for path in FRONTEND}
+def check_frontend(report, root, package, prefix=""):
+    wanted = {(prefix + path).casefold(): path for path in FRONTEND}
     entries = {}
     for item in package.infolist():
         key = item.filename.replace("\\", "/").casefold()
@@ -654,18 +656,18 @@ def check_frontend(report, root, package):
                 data = deployed.read(MOVIE_LIMIT + 1)
             if len(data) <= MOVIE_LIMIT and presentation_only(package.read(entry), data):
                 report.warnings.append(f"Possible UI reskin or repack for {wanted[key]}. "
-                                       "Timeline and scripts match OpenRaceMenu 1.0.1. Verify visuals in game.")
+                                         "Timeline and scripts match the reference. Verify visuals in game.")
                 continue
         # Translations and the menu configuration can be customized.
         (report.errors if movie else report.warnings).append(f"Frontend file differs for {wanted[key]}")
     if not trusted:
-        report.warnings.append("Reference SWFs differ from the OpenRaceMenu 1.0.1 release.")
+        report.warnings.append("Reference SWFs differ from both known OpenRaceMenu interfaces.")
     report.matched += matched
     report.notes.append(f"Matched {matched}/{len(wanted)} loose interface files. "
                         "The main backend ZIP supplies the companion DLL. Archived UI files are unchecked.")
     if matched - translations == 11 and translations < 10 and trusted:
         report.notes.append(
-            f"All 11 editor resources match OpenRaceMenu 1.0.1. Translation files matched {translations}/10. "
+            f"All 11 editor resources match the reference. Translation files matched {translations}/10. "
             "The editor falls back to English for missing translation entries.")
 
 
@@ -806,7 +808,10 @@ class Report:
         files = COMPAT_FILES if compat else PLUGIN_FILES
         suffix = "Compat/" if compat else "/"
         matches = []
-        for folder, version in (("Legacy", "1.5.97"), ("Modern", "1.6.640 through 1.7.x")):
+        targets = [("Legacy", "1.5.97"), ("Modern", "1.6.640 through 1.7.x")]
+        if not compat and "VR/SKSE/Plugins/OpenRaceMenuBackend.dll" in package.namelist():
+            targets.append(("VR", "VR 1.4.15"))
+        for folder, version in targets:
             candidate = Report()
             candidate.compare(root, files, package, folder + suffix)
             if not candidate.errors:
@@ -820,6 +825,8 @@ class Report:
             return
         self.matched += len(files)
         self.notes.append(f"All three DLLs match the FOMOD selection for Skyrim {matches[0]}.")
+        if matches[0].startswith("VR") and (root / "SKSE/Plugins/skeevr.dll").exists():
+            self.errors.append("Conflicting skeevr.dll is present in the VR profile.")
         if compat:
             self.notes.append("Verified skee64.dll against the FOMOD compatibility bridge.")
 
@@ -923,9 +930,12 @@ def check(root, profile=None, package=None, addon=None, *, check_refs=False, fro
         if (root / COMPAT_BRIDGE).exists():
             report.errors.append("Unverified skee64.dll. Supply the matching FOMOD with --package to check "
                                  "the compatibility bridge. Do not install both bridge filenames.")
-    menu_files(report, root, frontend is not None)
+    bundled = package is not None and any(n.casefold().startswith("common/interface/") for n in package.namelist())
+    menu_files(report, root, frontend is not None or bundled)
     if frontend is not None:
         check_frontend(report, root, frontend)
+    elif bundled:
+        check_frontend(report, root, package, "Common/")
     if logs is not None:
         try:
             editor_result(report, logs, package)

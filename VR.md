@@ -2,7 +2,7 @@
 
 This is a headset test build for **Skyrim VR 1.4.15**. It has passed offline
 loader, layout and editor tests. It has not been run in a headset.
-The desktop 1.2.4 installer does not include VR support.
+The combined 1.3 installer includes a dedicated VR choice.
 
 ## Installation for testing
 
@@ -17,7 +17,7 @@ The desktop 1.2.4 installer does not include VR support.
    desktop or VR backend, and patches that target the original DLL. Both
    `skeevr.dll` and `skee64.dll` conflict with this test. Use a profile free
    of mods requiring the original ESP masters for this first test.
-4. Install the combined VR preview ZIP with MO2 or Vortex. It includes the
+4. Choose **Skyrim VR 1.4.15 - Experimental** in MO2 or Vortex. It includes the
    [forked interface](https://github.com/Coolythecoder/open-racemenu), scripts,
    and matching `OpenRaceMenu.dll`, `OpenRaceMenuBackend.dll` and
    `OpenRaceMenuNative.dll`. Keep these files together. Start via the VR loader.
@@ -58,9 +58,10 @@ cmake --build --preset plugin-vr --target package
 ```
 
 The package target produces the native mod under `build/plugin-vr/candidates`.
-Build the matching fork's `package_ui` separately. The combined test ZIP
-uses the contents of both at the Data root. The original desktop installer,
-its filename bridge and the VR DLLs must stay separate.
+Build the matching fork's `package_ui` separately. After also building the
+two desktop package targets, run `python -B tools/bundle_preview.py --ui path/to/OpenRaceMenu-UI-1.0.1-backend.zip`.
+The installer keeps the VR DLLs separate from the desktop builds and hides
+the desktop options when VR is selected.
 
 The loader tests distinguish the SKSEVR packed runtime 1.4.15.1 from the
 1.4.15.0 executable and CSV version. CommonLib is compiled with the VR layout

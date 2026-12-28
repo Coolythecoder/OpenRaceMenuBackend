@@ -1,6 +1,10 @@
 # Implementation progress
 
-## Development after 1.2.4
+## 1.3 public preview
+
+The combined installer selects one runtime and one bridge. The interface and scripts
+are shared. The desktop FOMOD options are hidden for VR. SKSE sees backend and
+bridge version 1.3.0 and the forked companion version 1.0.1.
 
 The [frontend fork](https://github.com/Coolythecoder/open-racemenu/commit/d6396d52a623b135139c59d3888bc44a52718eeb)
 provides the companion and a UI-only target. Its picker reads the native paint catalog

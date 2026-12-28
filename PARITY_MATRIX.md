@@ -1,6 +1,6 @@
 # RaceMenu parity matrix
 
-| Development extension | Implementation | Offline evidence | Remaining validation |
+| 1.3 preview extension | Implementation | Offline evidence | Remaining validation |
 | --- | --- | --- | --- |
 | Texture picker | Frontend `BackendPaints.h`, `Colors.as`, `Details.as` and backend `Overlays.cpp` | ClientHost loads the production service export. MenuInterop exercises fallback, race changes, mask order, duplicate paths, skin information and Cancel. | Verify rendering and selection with live add-on packs. |
 | Skyrim VR 1.4.15 | `RuntimeTarget.h`, `VRPreflight.h`, `PlayerTints.h`, renderer helpers and fork menu hooks | Loader tests, reference slot checks, malformed inputs and native builds | [Headset checklist](VR.md). This extension is outside the desktop release's parity claim. |

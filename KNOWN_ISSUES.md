@@ -1,11 +1,18 @@
 # Known issues
 
+## 1.3 public preview
+
+The [combined installer](README.md#choosing-a-download) includes the interface.
+Disable any standalone UI in this test profile. If staying on the published
+1.2.4 release, [keep the original 1.0.1 interface](README.md#staying-on-the-published-124-release).
+Older instructions below apply to the versions in their headings.
+
 The [VR build](VR.md) is experimental. No headset run has confirmed input,
 stereo rendering, naming or persistence. The desktop camera and lighting
-controls, OBody camera switch, standalone preview actor and filename bridge
-are excluded. This build accepts the exact VR Address Library 0.328.0 CSV.
+controls, character rotation, OBody camera switch, standalone preview actor,
+filename bridge, Frost and optional masters are excluded. This build accepts the exact VR Address Library 0.328.0 CSV.
 
-The fork's catalog picker needs the matching development preview DLL. With
+The fork's catalog picker needs the matching bundled companion DLL. With
 the older interface or a missing service, only ordinary registrations appear.
 The base skin path is omitted when no eligible skin mesh is attached.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3 public preview
+
+- Bundle the OpenRaceMenu frontend fork and backend in one FOMOD. The backend and bridge now report 1.3.0. The bundled companion retains version 1.0.1.
+- Read the native paint catalog in the texture picker, filter makeup by race and sex, and show the detected base skin texture path when available.
+- Add an experimental Skyrim VR 1.4.15 option with SKSEVR 2.0.12 and the unmodified VR Address Library 0.328.0. Headset testing is pending. The installer offers the filename bridge, optional masters and Frost theme only on desktop.
+
 ## 1.2.4
 
 - Expose a versioned native paint catalog and paged Papyrus lookup. Collect from multiple RaceMenuBase add-ons outside the editor on request. Include playable race makeup by tint type, sex and index.

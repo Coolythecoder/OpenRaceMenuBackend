@@ -1,7 +1,12 @@
 # Runtime tests
 
-For Skyrim VR follow the [isolated headset checklist](VR.md). For the
-development frontend on each runtime, open a body slot's texture list and
+## 1.3 combined installer
+
+On a clean test profile disable earlier interface and backend packages. Install
+`OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip` and select the matching
+runtime. Confirm the backend and bridge report 1.3.0 and OpenRaceMenu reports
+1.0.1. For Skyrim VR follow the [isolated headset checklist](VR.md). For the
+bundled frontend on each runtime, open a body slot's texture list and
 check entries from multiple packs. Preview a multichannel tattoo, cancel it
 and inspect the original material. Apply it again and reload a new save.
 Check **View base skin texture** with an attached skin, then switch race or
