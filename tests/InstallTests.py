@@ -91,6 +91,11 @@ def editor_test(root, data):
     report = logged(opening + failed + ["Menu RaceSex Menu closing", "Menu RaceSex Menu opening"])
     assert not report.warnings and any("registration alone" in msg for msg in report.notes)
     received = "OpenRaceMenu accepted both slider and tint updates"
+    rejected = ["OpenRaceMenuBackend v1-2-1-0 (Skyrim 1.5.97)", "SKEE co-save: 0 imported of 52612 records",
+                "Last SKEE record 4F565256 v2", "Rejected SKEE co-save: Truncated SKEE record"]
+    report = logged(rejected + opening[1:] + [received])
+    assert any("4F565256 v2" in w and "original save pair" in w for w in report.warnings)
+    assert not logged(rejected + opening + [received]).warnings
     report = logged(opening + failed + [received, "Sculpt editor opened with 7 parts, 7 morphable"])
     assert not report.warnings and any("entered Sculpt" in msg for msg in report.notes)
     assert any("accepted slider" in msg for msg in report.notes)

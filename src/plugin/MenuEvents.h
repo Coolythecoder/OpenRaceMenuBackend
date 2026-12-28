@@ -13,7 +13,8 @@ void resetMenu();
 enum class MenuTransition {bind,close,reset};
 void beginMenu(MenuTransition mode=MenuTransition::bind);
 void flushMenu(RE::RaceSexMenu& menu);
-void sendMenu(std::string method, std::vector<std::string> rows = {}, bool batch = false);
+enum class MenuRows { all, batched, newWarpaints };
+void sendMenu(std::string method, std::vector<std::string> rows = {}, MenuRows mode = MenuRows::all);
 void updateTints(RE::PlayerCharacter& player);
 
 }  // namespace orm::plugin

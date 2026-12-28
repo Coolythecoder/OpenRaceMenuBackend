@@ -192,8 +192,8 @@ private:
     void table()
     {
         version(3);
-        check(!tableLoaded_,"Duplicate SKEE string table");
-        tableLoaded_ = true;
+        check(!tableVersion_,"Duplicate SKEE string table");
+        tableVersion_ = version_;
         for (ID i=0,n=input_.count(maxRecords); i<n; ++i) {
             auto text = input_.text(input_.shortWord());
             auto id = version_==3 ? i : input_.word();
@@ -313,7 +313,7 @@ private:
         for (bool female : {false,true}) result_.looks[{id,female}].overlays=true;
     }
 
-    Properties properties()
+    Properties properties(ID kind)
     {
         expect(tag("OVST"),version_);
         Properties values;
@@ -340,8 +340,13 @@ private:
                 p.data=key;
                 break;
             }
-            case 2:
-                p.data=version_>=3 ? string() : input_.text(input_.shortWord());
+            case 2: {
+                // RaceMenu 0.4.14 labels its override format v2 even when it
+                // writes a 32-bit string ID with STTB v3. Earlier STTB v2
+                // writers used IDs too. Our private ACTM v2 stream uses
+                // literals with its own v3 table or a caller-supplied lookup.
+                const bool indexed=version_>=3 || (version_==2 && (kind!=tag("ACTM") || tableVersion_==2));
+                p.data=indexed ? string() : input_.text(input_.shortWord());
                 if (p.key==9 && !menu::texture(std::get<std::string>(p.data))) {
                     ++result_.unknown;
                     ++result_.skipped;
@@ -349,6 +354,7 @@ private:
                     continue;
                 }
                 break;
+            }
             case 3: p.data=std::bit_cast<std::int32_t>(input_.word()); break;
             case 4: p.data=input_.number(); break;
             case 5: {
@@ -364,12 +370,12 @@ private:
         return values;
     }
 
-    void nodes(std::size_t limit,auto&& add)
+    void nodes(ID kind,std::size_t limit,auto&& add)
     {
         for (auto n=input_.count(limit); n; --n) {
             expect(tag("NOEN"),version_);
             auto node = string();
-            auto values = properties();
+            auto values = properties(kind);
             add(std::move(node),std::move(values));
         }
     }
@@ -397,13 +403,13 @@ private:
             AppearanceData ignored;
             auto& data = actor ? result_.looks[{actor,female}] : ignored;
             if (kind==tag("NDEN")) {
-                nodes(4096,[&](auto node,auto values) {
+                nodes(kind,4096,[&](auto node,auto values) {
                     data.overrides.push_back({std::move(node),std::move(values)});
                 });
                 return;
             }
             const auto gear=[&](bool weapon,bool first,const std::string& item,const std::string& addon) {
-                nodes(4096,[&](auto node,auto values) {
+                nodes(kind,4096,[&](auto node,auto values) {
                     if (item.empty() || (!weapon && addon.empty())) return;
                     check(data.gear.size()<4096,"Excessive SKEE equipment overrides");
                     data.gear.push_back({item,addon,std::move(node),weapon,first,std::move(values)});
@@ -430,7 +436,7 @@ private:
                     if (kind==tag("ACTM")) {
                         expect(tag("NOTM"),version_);
                         NodeTransform transform{string(),first,{}};
-                        nodes(512,[&](auto key,auto values) {
+                        nodes(kind,512,[&](auto key,auto values) {
                             check(transform.keys.emplace(std::move(key),std::move(values)).second,
                                 "Duplicate SKEE transform key");
                         });
@@ -445,7 +451,7 @@ private:
                         expect(tag("SKND"),version_);
                         const auto mask=input_.wide();
                         check(mask<=UINT32_MAX,"Invalid SKEE slot mask");
-                        data.skin.push_back({static_cast<ID>(mask),first,properties()});
+                        data.skin.push_back({static_cast<ID>(mask),first,properties(kind)});
                     }
                 }
             });
@@ -539,7 +545,7 @@ private:
     const Remap& remap_;
     Input input_;
     ID type_{},version_{};
-    bool tableLoaded_{};
+    ID tableVersion_{};
     std::size_t total_{},textBytes_{},bodyBytes_{12},emptyBytes_{4};
     std::map<ID,std::string> strings_;
     std::map<ID,ID> ids_;

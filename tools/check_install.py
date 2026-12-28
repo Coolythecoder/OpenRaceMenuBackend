@@ -173,6 +173,8 @@ def editor_result(report, directory, package=None):
     layer = re.compile(r"Face layer 00000014 on part [0-9A-Fa-f]{8}: editor entry true, replaced (?:true|false), "
                        r"inherited (\d{1,6}) vertices, updated (?:true|false)")
     refused = set()
+    rejected_import = None
+    last_record = ""
     pattern = re.compile(r"^\[\d\d:\d\d:\d\d\.\d{3}\] \[\s*\d+\s*\] \[.\] (.*)$")
     for line in log_lines(directory / "OpenRaceMenuBackend.log"):
         match = pattern.fullmatch(line)
@@ -184,6 +186,8 @@ def editor_result(report, directory, package=None):
             timing.event(stamp, msg)
         if msg.startswith("OpenRaceMenuBackend v"):
             started = True
+            last_record = ""
+            rejected_import = None
             camera.clear()
             load = None
             requested = verified = None
@@ -200,6 +204,17 @@ def editor_result(report, directory, package=None):
             entries = releases = failed = 0
             counts = [0] * 6
             refused.clear()
+        elif started and msg.startswith("SKEE co-save:"):
+            last_record = ""
+        elif started and re.fullmatch(r"Last SKEE record [0-9A-F]{8} v\d{1,10}", msg):
+            last_record = msg
+        elif started and (msg.startswith("Rejected SKEE co-save:") or msg == "Failed to read SKEE co-save"):
+            # A later game load does not undo an earlier rejection. Keep the
+            # last failure in this session, even if the editor then worked.
+            detail = f" {last_record}." if last_record else ""
+            rejected_import = (f"At {stamp} this session failed to import an original SKEE co-save.{detail} "
+                               "Keep the original save pair. Visible tattoos alone cannot confirm migration.")
+            last_record = ""
         elif started and (msg.startswith("New game: waiting for ") or body.fullmatch(msg)):
             # Loading an existing save in the same process invalidates evidence
             # from an earlier world, even when no new editor was opened yet.
@@ -325,6 +340,8 @@ def editor_result(report, directory, package=None):
             elif (released := activity.fullmatch(msg)) and releases < entries:
                 releases += 1
                 counts = [a + int(b) for a, b in zip(counts, released.groups())]
+    if rejected_import:
+        report.warnings.append(rejected_import)
     if version:
         logged = ".".join(version.groups())
         report.notes.append(f"The latest backend log starts with version {logged}.")

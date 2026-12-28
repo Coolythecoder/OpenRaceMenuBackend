@@ -37,6 +37,8 @@ if(BUILD_TESTING)
     add_test(NAME AddonClients COMMAND "${Python3_EXECUTABLE}" -B
         "${PROJECT_SOURCE_DIR}/tests/AddonTests.py" "${ORM_CAPRICA}"
         "${PROJECT_BINARY_DIR}" "$<TARGET_FILE:NativeAPITests>")
+    add_test(NAME DDNGProbe COMMAND "${Python3_EXECUTABLE}" -B
+        "${PROJECT_SOURCE_DIR}/tests/DDNGTests.py" "${ORM_CAPRICA}" "${PROJECT_BINARY_DIR}")
     add_test(NAME CompatibilityMasters COMMAND "${Python3_EXECUTABLE}" -B
         "${PROJECT_SOURCE_DIR}/tests/MastersTests.py" "${PROJECT_BINARY_DIR}/scripts")
     add_test(NAME MasterClients COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/tests/MasterClientTests.py")

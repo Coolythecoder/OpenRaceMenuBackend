@@ -1,4 +1,4 @@
-# OpenRaceMenuBackend 1.2.1
+# OpenRaceMenuBackend 1.2.2
 
 An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1). It provides character editing, presets, Sculpt, camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use its native, Papyrus and Scaleform interfaces without installing original RaceMenu.
 
@@ -6,28 +6,31 @@ An independent SKSE backend for [OpenRaceMenu 1.0.1](https://github.com/Wuerfelh
 
 ## Choosing a download
 
-**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.1-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
+**For MO2 and Vortex, install `OpenRaceMenuBackend-1.2.2-fomod.zip`.** It includes both runtime builds. Choose the version of `SkyrimSE.exe` used by your profile. Install the [OpenRaceMenu 1.0.1 interface](https://github.com/Wuerfelhusten/open-racemenu/releases/tag/v1.0.1) separately. Leave the [optional masters](#optional-masters) unchecked unless your setup requires them.
 
 | Installer choice | Requirements |
 | --- | --- |
 | Skyrim 1.6.640 through 1.7.x | Use matching SKSE and Address Library files. |
 | Skyrim 1.5.97 only (supported) | Use [SKSE 2.0.20](https://skse.silverlock.org/) and the [Special Edition Address Library](https://www.nexusmods.com/skyrimspecialedition/mods/32444). |
 
-The installer supplies three matching DLLs. Keep them together and let the backend win the conflict with OpenRaceMenu. On 1.5.97, only the separate 3D model in the preset browser is disabled. Preset selection, application, the player in the editor and the Sculpt viewport remain enabled. See the [1.2.1 test checklist](RUNTIME_TESTS.md#121-direct-api-and-custom-head-parts).
+The installer supplies three matching DLLs. Keep them together and let the backend win the conflict with OpenRaceMenu. On 1.5.97, only the separate 3D model in the preset browser is disabled. Preset selection, application, the player in the editor and the Sculpt viewport remain enabled. See the [1.2.2 test checklist](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
 
 **Standalone build outputs** are available for manual packaging and file checks. Use exactly one runtime package if you skip the installer.
 
 | File | Contents |
 | --- | --- |
-| `OpenRaceMenuBackend-1.2.1.zip` | Skyrim 1.6.640 through 1.7.x |
-| `OpenRaceMenuBackend-1.2.1-se-1.5.97.zip` | Skyrim 1.5.97 only |
-| `OpenRaceMenuBackend-1.2.1-masters.zip` | Optional compatibility plugins for either runtime |
-| `OpenRaceMenuBackend-1.2.1-source.zip` | Source and tests for both builds. Keep this outside Data. |
-| `OpenRaceMenuBackend-1.2.1-sdk.zip` | Developer headers and a read-only SKSE 2.0.20 example. Keep this outside Data. |
+| `OpenRaceMenuBackend-1.2.2.zip` | Skyrim 1.6.640 through 1.7.x |
+| `OpenRaceMenuBackend-1.2.2-se-1.5.97.zip` | Skyrim 1.5.97 only |
+| `OpenRaceMenuBackend-1.2.2-masters.zip` | Optional compatibility plugins for either runtime |
+| `OpenRaceMenuBackend-1.2.2-source.zip` | Source and tests for both builds. Keep this outside Data. |
+| `OpenRaceMenuBackend-1.2.2-sdk.zip` | Developer headers and a read-only SKSE 2.0.20 example. Keep this outside Data. |
+| `OpenRaceMenuBackend-1.2.2-ddng-tool.zip` | Optional [DDNG desktop patch generator](tools/DDNG.md). Run outside Skyrim. |
+
+**If an earlier build rejected an original RaceMenu co-save**, retest the original pre-migration save pair in a separate profile. A later save cannot recover records that never imported. See the [1.2.2 migration and editor checks](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
 
 **Mirror in Sculpt** now uses corresponding points on the undeformed head. Inflate, Deflate, Smooth and Move reflect each new change, including where the brush overlaps the center of the nose. Masks still protect individual vertices. Existing asymmetry is preserved. On custom parts without a reliable match, Sculpt uses the reflected brush ray.
 
-**Upgrading from 1.2, 1.1, 1.0.x or 0.17.x** — Replace the complete backend package, including `CharGen.pex` and `RaceMenuBase.pex`. The updated scripts and DLLs work together. Keep your existing OpenRaceMenu 1.0.1 interface. Preserve custom INI changes. Keep the same optional masters enabled in the same load order. The compatibility ESPs, SEQ files and save format are unchanged from 1.0.0.
+**Upgrading from 1.2.1, 1.2, 1.1, 1.0.x or 0.17.x** — Replace the complete backend package, including `CharGen.pex` and `RaceMenuBase.pex`. The updated scripts and DLLs work together. Keep your existing OpenRaceMenu 1.0.1 interface. Preserve custom INI changes. Keep the same optional masters enabled in the same load order. The compatibility ESPs, SEQ files and save format are unchanged from 1.0.0.
 
 **Before loading a long-running save**, keep a backup of its `.ess` and matching `.skse` files together. Test on a separate profile. See [original RaceMenu saves](#original-racemenu-saves) for migration and rollback limits.
 
@@ -133,7 +136,7 @@ and checks active compatibility masters against the same archive. Omit
 `--masters` when using the FOMOD.
 
 ```powershell
-python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "OpenRaceMenuBackend-1.2.1-fomod.zip" --references --frontend "<OpenRaceMenu-1.0.1.zip>" --logs "<SKSE log folder>"
+python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "OpenRaceMenuBackend-1.2.2-fomod.zip" --references --frontend "<OpenRaceMenu-1.0.1.zip>" --logs "<SKSE log folder>"
 ```
 
 For standalone builds, pass the selected runtime ZIP to `--package` and
@@ -142,8 +145,9 @@ the matching optional masters ZIP to `--masters`.
 All switches except `--data` are optional. Use `--frontend` to check 21 loose
 interface files against the frontend ZIP. Changes to translations and the INI
 produce warnings. The companion is checked against `--package`. With `--logs`
-the checker reports the last recorded editor opening, rejected menu updates
-and entries into Sculpt. With 0.17.1 the release summaries include geometry,
+the checker reports any failed SKEE import in the latest session, the last
+editor opening, rejected menu updates and entries into Sculpt. With 0.17.1
+the release summaries include geometry,
 mask, mirror and history counts. It also compares OBody startup, thread and exchange
 times. A warning about a prior session can remain after a new deployment.
 Verify the files now and the next launch separately. With `--references`
@@ -424,7 +428,7 @@ Run `cmake --build --preset plugin-se --target package` for the SE ZIP.
 Direct CMake targets produce unverified ZIPs in each preset's `candidates` folder.
 The [release command](#producing-a-local-candidate) checks the packages and
 writes the results to `build/plugin`. With `--se`, it also creates
-`OpenRaceMenuBackend-1.2.1-fomod.zip`. Each standalone runtime ZIP and the
+`OpenRaceMenuBackend-1.2.2-fomod.zip`. Each standalone runtime ZIP and the
 optional masters ZIP have a Skyrim Data layout. The separate `-source.zip`
 contains the backend source, build files, dependency pins and tests. The build
 does not install anything in the game.

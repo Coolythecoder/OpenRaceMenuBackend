@@ -9,6 +9,12 @@ The audit began with 0.8.0. Comparison with its archived source found no missing
 
 On 21 December 2026 a Skyrim 1.7.104 and SKSE 2.3.1 session with matching Build 8 files recorded a native BodyMorph v5 connection for OBody, player mesh updates, preset load, node-scale slider registration, a seven-part Sculpt session and a subsequent co-save. The optional masters were active and a separately repacked copy of the RaceMenu assets was present. The original mod had been uninstalled. That run cannot establish independence from the original assets. See [runtime evidence](RUNTIME_TESTS.md#archive-provenance).
 
+## 1.2.2 save import and editor rebuilds
+
+The [SE override writer](https://github.com/expired6978/SKSE64Plugins/blob/7ffff9afb35ce9cae5e26f8bdbf86367b75e29b8/skee/OverrideInterface.h#L233-L236) labels its third override revision 2. Its [string table](https://github.com/expired6978/SKSE64Plugins/blob/7ffff9afb35ce9cae5e26f8bdbf86367b75e29b8/skee/StringTable.h#L143-L147) supplies 32-bit IDs. The importer now handles those references and earlier explicit IDs while retaining the local ACTM literal encoding. Checks for invalid IDs, record boundaries and input limits remain in force. No save writer changed.
+
+OpenRaceMenu 1.0.1 retains the texture catalog across slider changes. The backend records only accepted warpaint batches per movie, filters exact rows on rebuild, and clears the cache on close, reset or a new binding. Initial publications and the hair request remain intact. The cache holds at most 4,096 rows. Extra paths continue to be sent. [Offline results and pending tests](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds) cover migration, the pinned frontend and DDNG.
+
 ## 1.2.1 direct API and custom head parts
 
 Both builds publish the built-in services after the post-load provider decision. The SDK validates each requested interface version independently. The legacy exchange and its OBody-specific adapter are unchanged. The new client fixture calls the production export from a separate executable. The example is excluded from player files.

@@ -2,6 +2,19 @@
 
 Use a separate mod-manager profile and a disposable copy of a save. Do not overwrite a personal save or preset. Use a separate output mod for exported FaceGen. Keep a complete pre-test save and co-save together.
 
+## 1.2.2 save import and editor rebuilds
+
+**Offline checks.** The 1.2.1 log from Skyrim 1.5.97 recorded zero of 52,612 SKEE records imported. The last record was `4F565256 v2` (OVRV). The old reader reported a truncated record on a synthetic stream with the same count and a version 2 texture ID. The corrected reader imported all 52,612 synthetic records. The original co-save was unavailable. MenuInterop exercised the pinned OpenRaceMenu 1.0.1 scripts with 128 retained paints and one addition. Filtering reduced existing path reads from 16,512 to 128 while preserving all 129 choices and one initial hair request. These counts do not measure gameplay latency.
+
+The [DDNG nightly](https://github.com/IHateMyKite/DeviousDevicesNG/releases/tag/nightly-20261012) quest and its generated desktop override each passed 16 combinations of simulated DLL presence in the bounded Papyrus test host. This covers startup messages only. The automated DDNGProbe test builds an independent fixture with Caprica.
+
+**In-game checks pending on both builds**
+
+1. Follow the [installer checks](#repeating-the-installer-checks-on-122) and confirm `OpenRaceMenuBackend v1-2-2-0`. Keep the original mod list and a backup of the matching pre-migration save pair. Use a disposable profile.
+2. Load a copy of the original RaceMenu save. Check `SKEE co-save` for imported, unresolved, skipped and rejected counts. If the import fails, preserve the exact log and stop before saving. Otherwise verify textures, opacity, body shape and equipment before opening the editor. Save in a new slot, restart and compare again.
+3. Time a sex change from input until the editor responds. Repeat in both directions and after reopening. Check hair color, paints, tint slots and sliders each time. Compare `Editor ChangeSex`, `Editor RSM_Reinitialized` and `Editor RSM_AddWarpaints` lines. A rebuild can legitimately send zero paint rows. The first publication in a new movie must send the available catalog again.
+4. With DDNG, verify heel offsets and their removal before and after enabling the [generated override](tools/DDNG.md). Check that only the missing-provider warning changes. With Poser Hotkeys Plus, record the version and exact warning. Apply a pose, adjust actor position, clear the pose and verify position restoration. Keep the SKSE log and the read-only probe output if available.
+
 ## 1.2.1 direct API and custom head parts
 
 **Offline evidence.** The example plugin passed the 1.5.97 loader checks. On both runtime builds, a separate client executable found the production export in a test DLL, received nothing before service publication and used six providers afterwards. It wrote, read and cleared a test body morph and round-tripped a custom face value using simulated actors. The real game DLL was checked before initialization only. The example and test DLL are excluded from the player installer.
@@ -10,7 +23,7 @@ Use a separate mod-manager profile and a disposable copy of a save. Do not overw
 
 **In-game checks pending**
 
-1. Use a disposable profile and a copy of the original paired save and co-save. Keep the ear mod, its patches and the overlays enabled. Start with the [installer checks](#repeating-the-installer-checks-on-121).
+1. Use a disposable profile and a copy of the original paired save and co-save. Keep the ear mod, its patches and the overlays enabled. Start with the [installer checks](#repeating-the-installer-checks-on-122).
 2. On 1.5.97 with SKSE 2.0.20, build the [read-only example](tools/sdk/Example.cpp). Verify the debugger completion message after loading. Confirm OBody continues to receive its normal SKSE exchange independently.
 3. On the affected 1.7.104 profile, check the winning HDPT record's PNAM type and DATA playable flag. Look for `Head part guard` and the part name in the backend log. Confirm overlays before opening the editor. Then open, close and reopen the editor. Check the custom ear choice, its empty-model reset and the original seven categories. Save only to a fresh slot and reload.
 4. If the crash recurs, compare a fresh character with the same plugins. Keep the new crash log and backend log. Do not remove required masters from the old save to test.
@@ -38,14 +51,14 @@ Both 1.1.0 Release builds passed the off-screen Sculpt retest on 27 December 202
 
 **In-game checks on 27 December 2026.** On 1.5.97 in Eldergleam NG, all three bundled DLLs loaded, Sculpt accepted three mirrored actions and a restart restored all 275 saved offsets. All 275 live vertices matched when loading closed. Ten seconds later 206 matched exactly, 69 differed and none had reverted to neutral. The tester confirmed the appearance. On 1.7.104 in Vortex the tester confirmed the editor worked and the log recorded four mirrored actions. Vortex supplied the upstream interface companion alongside the 1.1 backend and bridge. That session did not test the bundled modern companion.
 
-### Repeating the installer checks on 1.2.1
+### Repeating the installer checks on 1.2.2
 
 Use fresh test profiles to avoid carrying over files from another choice.
 
-1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.1-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
+1. Install the OpenRaceMenu 1.0.1 interface, then open `OpenRaceMenuBackend-1.2.2-fomod.zip`. Select the version of `SkyrimSE.exe` the profile launches. Verify that only one runtime can be selected.
 2. Leave the compatibility masters unchecked. Confirm all three DLLs in `SKSE/Plugins` come from the selected backend build. Check that the installer supplied no ESP or SEQ files.
 3. Repeat with the checkbox enabled. Confirm that both `RaceMenu.esp` and `RaceMenuPlugin.esp` appear with their matching files in `SEQ`. Compare each install with the corresponding standalone build and optional masters package.
-4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-1-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
+4. Start via SKSE, confirm `OpenRaceMenuBackend v1-2-2-0` in the backend log and run the [live checklist](#live-test-checklist). Record which installer, runtime and master selection were used.
 
 ## 1.0.2 SMP hair and Mod Organizer
 

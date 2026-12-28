@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Read version 2 SKEE texture references as string IDs on legacy SE saves. Malformed or missing references still reject the import.
+- Skip already delivered warpaints when the current editor rebuilds its sliders. Record backend, UI queue and delivery times for troubleshooting.
+- Added an optional local DDNG desktop override generator and a read-only script probe report. The player installer contains no DDNG or Poser scripts.
+
 ## 1.2.1
 
 - Added a version-checked C++ API for SKSE plugins on Skyrim 1.5.97 and modern runtimes. The optional developer ZIP includes headers and a read-only 1.5.97 example. Existing SKSE messaging clients can continue using the same exchange.

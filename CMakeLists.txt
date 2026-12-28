@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(OpenRaceMenuBackend VERSION 1.2.1 LANGUAGES CXX)
+project(OpenRaceMenuBackend VERSION 1.2.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -396,6 +396,7 @@ if(ORM_BUILD_PLUGIN)
     install(FILES "${tinyxml2_SOURCE_DIR}/LICENSE.txt" DESTINATION "${docdir}/tinyxml2" COMPONENT Mod)
     install(FILES README.md LICENSE THIRD_PARTY_NOTICES.md PARITY_MATRIX.md IMPLEMENTATION_PROGRESS.md
         KNOWN_ISSUES.md RUNTIME_TESTS.md CONFIGURATION.md CHANGELOG.md RELEASE_NOTES.md DESTINATION "${docdir}" COMPONENT Mod)
+    install(FILES tools/DDNG.md DESTINATION "${docdir}/tools" COMPONENT Mod)
     install(FILES "${nlohmann_json_SOURCE_DIR}/LICENSE.MIT" DESTINATION "${docdir}/nlohmann_json" COMPONENT Mod)
     install(FILES "${commonlibsse_SOURCE_DIR}/COPYING" "${commonlibsse_SOURCE_DIR}/EXCEPTIONS.md"
         "${commonlibsse_SOURCE_DIR}/licenses/LICENSE-MIT"

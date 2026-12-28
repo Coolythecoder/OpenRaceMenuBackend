@@ -166,7 +166,7 @@ def main():
         assert not any("__pycache__" in n or n.lower().endswith((".pyc", ".dll", ".pex", ".zip")) for n in files)
         for doc in ("README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "PARITY_MATRIX.md",
                     "IMPLEMENTATION_PROGRESS.md", "KNOWN_ISSUES.md", "RUNTIME_TESTS.md", "CONFIGURATION.md", "CHANGELOG.md",
-                    "RELEASE_NOTES.md"):
+                    "RELEASE_NOTES.md", "tools/DDNG.md"):
             assert package.read("docs/OpenRaceMenuBackend/"+doc) == source.read(doc)
         assert version.encode() in source.read("CHANGELOG.md") and version.encode() in source.read("README.md")
         assert source.read("RELEASE_NOTES.md").splitlines()[0] == f"# OpenRaceMenuBackend {version}".encode()

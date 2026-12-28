@@ -297,6 +297,25 @@ int main()
     if (attempts!=1 || full.hasStock() || full.rows.size()!=4096) return 48;
     full.supplement(gameFiles,true,present);
     if (reads!=124 || full.rows!=explicitStock.rows || full.add(Warpaints::stock)) return 49;
+    // An interrupted UI task must retry the rejected batch and all later
+    // batches. A different movie still needs the complete initial list.
+    WarpaintDelivery delivered;
+    const auto all=std::span(full.rows);
+    delivered.accepted(all.first(64));
+    auto retry=full.rows;
+    delivered.filter(retry);
+    if (!std::ranges::equal(retry,all.subspan(64))) return 50;
+    delivered.accepted(retry);
+    auto rebuild=full.rows;
+    rebuild.push_back("Extra;;Mod/0.dds");
+    delivered.filter(rebuild);
+    if (rebuild.size()!=1 || rebuild.front()!="Extra;;Mod/0.dds") return 51;
+    delivered.accepted(rebuild);
+    delivered.filter(rebuild);
+    if (rebuild.size()!=1) return 52; // at capacity, send rather than drop
+    auto reopened=full.rows;
+    WarpaintDelivery{}.filter(reopened);
+    if (reopened!=full.rows) return 53;
     Warpaints paints;
     if (!paints.add("Actors/FemaleHeadWarPaint_01.dds") ||
         paints.add("textures\\ACTORS\\femaleheadwarpaint_01.DDS") || paints.add("..\\test.dds") ||

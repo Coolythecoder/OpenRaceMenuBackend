@@ -23,10 +23,12 @@
 namespace orm::plugin {
 namespace {
 
+std::int64_t nowMs();
 struct Message {
     std::string event,text;
     float value{};
     menu::PresetEpoch epoch=presetEpoch();
+    std::int64_t received=nowMs();
 };
 std::atomic<std::uint64_t> session{};
 std::atomic<std::uint64_t> cacheEvent{};
@@ -180,7 +182,7 @@ try {
     SKSE::log::warn("Rejected old RaceMenu quest data: {}",ex.what());
 }
 
-bool publishTints(RE::PlayerCharacter& player, bool textures)
+bool publishTints(RE::PlayerCharacter& player, bool textures, bool rebuild=false)
 {
     auto* npc = player.GetActorBase();
     if (!npc) return false;
@@ -226,7 +228,10 @@ bool publishTints(RE::PlayerCharacter& player, bool textures)
     if (color) rows.push_back(std::format("128;;{};;;;0", *color | 0xff000000));
     sendMenu("RSM_AddTints", std::move(rows));
     const bool stock=paints.hasStock();
-    if (!paints.rows.empty()) sendMenu("RSM_AddWarpaints", std::move(paints.rows), true);
+    // Keep the initial stock hair readback even if a fallback published
+    // these textures before the movie announced readiness.
+    if (!paints.rows.empty()) sendMenu("RSM_AddWarpaints", std::move(paints.rows),
+        rebuild ? MenuRows::newWarpaints : MenuRows::batched);
     return stock;
 }
 
@@ -300,7 +305,7 @@ void publishSliders(RE::PlayerCharacter& player)
         }
     }
     if (!categories.empty()) sendMenu("RSM_AddCategories", std::move(categories));
-    if (!rows.empty()) sendMenu("RSM_AddSliders", rows, true);
+    if (!rows.empty()) sendMenu("RSM_AddSliders", rows, MenuRows::batched);
     SKSE::log::info("Queued {} face sliders and {} tint slots", rows.size(),
         player.GetPlayerRuntimeData().tintMasks.size());
 }
@@ -316,11 +321,13 @@ void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& men
         name=="RSM_TintColorChange" || name=="RSM_TintTextureChange" ||
         name=="RSM_HairColorChange") && m.epoch!=presetEpoch()) return;
     if (name == "RSM_Initialized" || name == "RSM_Reinitialized" || name == "ORM_OpenFallback") {
+        const auto start=nowMs();
+        const bool rebuild=name=="RSM_Reinitialized";
         const bool fallback = name=="ORM_OpenFallback";
-        if (!editing.publication.accept(fallback,name=="RSM_Reinitialized")) return;
+        if (!editing.publication.accept(fallback,rebuild)) return;
         fallbackAt = 0;
         bool entering{};
-        if (name=="RSM_Reinitialized") entry::cancel();
+        if (rebuild) entry::cancel();
         else try {entering=entry::restore(editing.session,player,menu);}
         catch (const std::exception& ex) {SKSE::log::warn("Editor entry check failed: {}",ex.what());}
         const auto appearance=actorLook(player);
@@ -329,12 +336,15 @@ void process(const Message& m, RE::PlayerCharacter& player, RE::RaceSexMenu& men
         if (appearance.hair) applyHair(player,*appearance.hair,true);
         if (editing.lightEnabled) previewLamp.show(menu,player);
         publishSliders(player);
-        editing.hairReadback.published(name=="RSM_Initialized",publishTints(player,true));
+        editing.hairReadback.published(name=="RSM_Initialized",publishTints(player,true,rebuild));
         visuals::publish(player);
         const auto pass=entering ? FacePass::opening : FacePass::normal;
         if (!applyFaceChanges(player,appearance,false,pass) && entering)
             entry::waitForGeometry(editing.session);
+        SKSE::log::info("Editor {}: game queue {} ms, backend {} ms",name,start-m.received,nowMs()-start);
     } else if (name == "RSM_SliderChange") {
+        if (m.text=="ChangeSex")
+            SKSE::log::info("Editor ChangeSex callback after game change: game queue {} ms",nowMs()-m.received);
         if (setFaceSlider(player, m.text, m.value)) return;
         if (m.text == "ChangeHairColorPreset") {
             if (editing.hairReadback.changesPalette(m.value)) {
@@ -544,6 +554,7 @@ void resetMenu()
 
 namespace {
 menu::EditorDelivery delivery;
+menu::WarpaintDelivery warpaintDelivery;
 
 void reportDelivery(std::uint64_t expected,std::string_view method,bool success)
 {
@@ -599,22 +610,33 @@ void beginMenu(MenuTransition mode)
     if (mode==MenuTransition::bind) entry::open(token);
     else entry::reset(mode==MenuTransition::close);
     delivery={};
+    warpaintDelivery={};
     pending.clear();
 }
 
-void sendMenu(std::string method, std::vector<std::string> rows, bool batch)
+void sendMenu(std::string method, std::vector<std::string> rows, MenuRows mode)
 {
-    SKSE::GetTaskInterface()->AddUITask([expected = session.load(), method = std::move(method),
-                                         rows = std::move(rows), batch] {
+    SKSE::GetTaskInterface()->AddUITask([expected = session.load(), queued=nowMs(), method = std::move(method),
+                                         rows = std::move(rows), mode]() mutable {
         auto* ui = RE::UI::GetSingleton();
         if (!ui || session != expected) return;
         const auto menu = ui->GetMenu<RE::RaceSexMenu>();
         auto* movie = menu ? menu->uiMovie.get() : nullptr;
         if (!movie || session != expected) return;
         const auto path = "_root.RaceSexMenuBaseInstance.RaceSexPanelsInstance." + method;
-        const auto batchSize = batch ? std::size_t{64} : rows.size();
+        const auto start=nowMs();
+        const auto total=rows.size();
+        const bool paints=method=="RSM_AddWarpaints";
+        if (paints && mode==MenuRows::newWarpaints) {
+            std::scoped_lock lock(queueMutex);
+            if (expected!=session) return;
+            warpaintDelivery.filter(rows);
+        }
+        const auto batchSize = mode==MenuRows::all ? rows.size() : std::size_t{64};
         std::size_t index = 0;
-        do {
+        // Empty tint snapshots clear slots. A fully retained paint list
+        // needs no invocation. Never hold the session lock across Invoke.
+        for (bool invoke=!paints || !rows.empty(); invoke; invoke=index<rows.size() && expected==session) {
             const auto count = std::min(batchSize, rows.size() - index);
             std::vector<RE::GFxValue> args(count);
             for (auto& arg : args) movie->CreateString(&arg, rows[index++].c_str());
@@ -623,7 +645,16 @@ void sendMenu(std::string method, std::vector<std::string> rows, bool batch)
                 reportDelivery(expected,method,false);
                 return;
             }
-        } while (index < rows.size() && expected == session);
+            if (paints) {
+                std::scoped_lock lock(queueMutex);
+                if (expected!=session) return;
+                warpaintDelivery.accepted(std::span(rows).subspan(index-count,count));
+            }
+        }
+        const auto elapsed=nowMs()-start;
+        if (paints || elapsed>=50)
+            SKSE::log::info("Editor {}: sent {} of {} rows, UI queue {} ms, delivery {} ms",
+                method,index,total,start-queued,elapsed);
         if (index==rows.size()) reportDelivery(expected,method,true);
     });
 }

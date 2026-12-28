@@ -142,6 +142,50 @@ try {
             ["RSM_HairColorChange",String(0xff010203|0),0]);
         assert.deepEqual(result.events,expected);
     }
+    // Sex changes replace the sliders but keep the movie's texture catalog.
+    // Count reads of existing paths rather than timing the test machine.
+    const paintTrace=methods(menu,'SetOptionSliders','announceSliders','RSM_AddWarpaints','requestHair')+
+        methods(model,'Model','setNative','isChoice','numeric')+methods(bridge,'array')+
+        methods(colors,'Colors','clearTextureColors','addTextures');
+    const initial=JSON.parse(native('warpaints',[
+        'Actors/Character/Character Assets/TintMasks/MaleHeadWarPaint_01.dds',
+        ...Array.from({length:127},(_,i)=>'Paint'+i+'.dds')]));
+    assert.equal(initial.length,128);
+    const batches=[initial.slice(0,64),initial.slice(64)];
+    const next=[...initial,'New;;New.dds'];
+    const delta=JSON.parse(native('warpaintDelta',[batches,next]));
+    assert.deepEqual(delta,['New;;New.dds']);
+    assert.deepEqual(JSON.parse(native('warpaintDelta',[batches,initial])),[]);
+    function switchSex(rows) {
+        return JSON.parse(vm.runInNewContext(paintTrace+`
+            const openracemenu={Model:{numeric},Bridge:{array}},events=[];
+            function clearInterval() {}
+            function noop() {}
+            Object.assign(Model.prototype,{setNative,isChoice});
+            Object.assign(Colors.prototype,{clearTextureColors,addTextures});
+            const host={model:new Model(),modal:{},presets:{application:{},slidersReloaded:noop},
+                bridge:{event:(...args)=>events.push(args)},trace:noop,refresh:noop,
+                publishReadiness:announceSliders,SetOptionSliders,RSM_AddWarpaints,requestHair};
+            host.colors=new Colors(host);
+            host.SetOptionSliders('Sex',4,'ChangeSex',0,1,0,1,-1);
+            for (const batch of batches) host.RSM_AddWarpaints(...batch);
+            let reads=0;
+            for (const item of host.colors.textures[7]) {
+                const path=item.path;
+                Object.defineProperty(item,'path',{get(){++reads;return path;}});
+            }
+            host.SetOptionSliders('Sex',4,'ChangeSex',0,1,1,1,-1);
+            for (let i=0;i<rows.length;i+=64) host.RSM_AddWarpaints(...rows.slice(i,i+64));
+            JSON.stringify({reads,events,paints:host.colors.textures[7]});
+        `,{batches,rows},{timeout:1000}));
+    }
+    const full=switchSex(next),filtered=switchSex(delta);
+    assert.equal(full.reads,initial.length*next.length);
+    assert.equal(filtered.reads,initial.length);
+    assert.equal(filtered.paints.length,next.length);
+    assert.deepEqual(filtered.paints,full.paints);
+    assert.deepEqual(filtered.events,[
+        ['RSM_Initialized','',0],['RSM_SliderChange','ChangeHairColorPreset',0],['RSM_Reinitialized','',0]]);
     const tests = [
         'var openracemenu={Model:{numeric}}, Stage={};',
         'Object.assign(Model.prototype,{reject,setCategories,setChoices});',

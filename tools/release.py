@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from xml.etree import ElementTree
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from fomod import build_installer, installer_name
 from native_sdk import build_sdk
@@ -17,6 +18,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*command):
     subprocess.run(command, cwd=ROOT, check=True)
+
+
+def build_ddng_tool(target):
+    # Package the generator only. Never distribute somebody's mod scripts.
+    files = {'LICENSE': ROOT / 'LICENSE', 'README.md': ROOT / 'tools/DDNG.md',
+             'ddng_patch.py': ROOT / 'tools/ddng_patch.py', 'papyrus.py': ROOT / 'tools/papyrus.py'}
+    with ZipFile(target, 'w') as archive:
+        for name, path in files.items():
+            archive.writestr(ZipInfo(name), path.read_bytes(), compress_type=ZIP_DEFLATED)
+    with ZipFile(target) as archive:
+        if set(archive.namelist()) != set(files) or any(
+                archive.read(name) != path.read_bytes() for name, path in files.items()):
+            raise RuntimeError('DDNG tool failed verification')
 
 
 def main():
@@ -34,7 +48,7 @@ def main():
     filenames = [name + suffix for suffix in (".zip", "-masters.zip", "-source.zip", "-tests.md", ".sha256")]
     if args.se:
         se_zip = name + "-se-1.5.97.zip"
-        filenames[:0] = [installer_name(version), se_zip, name + "-sdk.zip"]
+        filenames[:0] = [installer_name(version), se_zip, name + "-sdk.zip", name + "-ddng-tool.zip"]
     if any((build / filename).exists() for filename in filenames):
         parser.error("A verified candidate already exists. Preserve it and select the next version.")
     if not 1 <= args.jobs <= 64:
@@ -74,6 +88,7 @@ def main():
         run(sys.executable, "-B", "tools/check_package.py", "--candidates", "--se-build", str(se_build))
         build_installer(candidates, version)
         build_sdk(candidates, version)
+        build_ddng_tool(candidates / (name + "-ddng-tool.zip"))
         notes.append("## Native client SDK\n\nThe SE example compiled and passed the SKSE loader checks. "
                      "A separate C++ client exercised the production export with simulated game objects.\n\n")
         notes.append("## Combined FOMOD\n\nBoth runtime selections with and without optional masters "

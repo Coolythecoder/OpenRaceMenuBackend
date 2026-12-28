@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <span>
 
 namespace orm::menu {
 
@@ -216,6 +217,26 @@ private:
         return key;
     }
     std::set<std::string> seen;
+};
+
+// OpenRaceMenu 1.0.1 keeps its texture list across slider rebuilds and
+// compares each incoming path against the entire list. Track successful
+// batches per movie, without normalizing spelling or retaining GFx objects.
+class WarpaintDelivery {
+public:
+    void filter(std::vector<std::string>& rows) const
+    {
+        std::erase_if(rows,[&](const auto& row) {return delivered.contains(row);});
+    }
+    void accepted(std::span<const std::string> rows)
+    {
+        for (const auto& row : rows) {
+            if (delivered.size()>=Warpaints::limit) break;
+            delivered.insert(row);
+        }
+    }
+private:
+    std::set<std::string> delivered;
 };
 
 struct TintSlot { std::uint32_t type{}, index{}; };

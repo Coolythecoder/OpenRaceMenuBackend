@@ -167,6 +167,47 @@ void testLegacy()
         parsed.body.back().key=="RSMLegacy" && parsed.looks.at({0x14,true}).custom.at("Brow")==1,"Older encodings");
 }
 
+void testVersionTwoOverrideStrings()
+{
+    // RaceMenu 0.4.14 writes a v3 table but a v2 override tree. The
+    // texture ID exceeds the two bytes left after reading it as a length.
+    Example sample;
+    sample.add("STTB").word(5).text("other.dds").text("Body [Ovl0]").text("Width").text("Mod").text("tattoo.dds");
+    sample.add("AOVL",1).wide(42);
+    sample.add("NDEN",2).wide(42).byte(2).byte(0).word(1);
+    sample.add("NOEN",2).word(1);
+    sample.add("OVST",2).word(1);
+    sample.add("OVRV",2).small(9).byte(2).byte(0).word(0).byte(1).word(1); // next gender
+    sample.add("NOEN",2).word(1);
+    sample.add("OVST",2).word(1);
+    sample.add("OVRV",2).small(9).byte(2).byte(0).word(4);
+    sample.add("MRPH").word(42);
+    sample.add("MRDT").word(1).word(2).word(1).word(3).number(0.5F);
+    const auto state=sample.decode();
+    const auto texture=[&](bool female) {
+        return std::get<std::string>(state.looks.at({142,female}).overrides.at(0).values.at(0).data);
+    };
+    check(state.imported()==sample.records.size() && texture(false)=="other.dds" &&
+        texture(true)=="tattoo.dds" && state.body.at(0).value==0.5F,"SE override string IDs or neighboring records lost");
+    auto malformed=sample;
+    malformed.records[8].bytes.pop_back();
+    reject(malformed);
+    malformed.records[8].bytes.resize(4);
+    malformed.records[8].text("ab"); // invalid ID, must not fall back to a literal
+    reject(malformed);
+
+    Example older;
+    older.add("STTB",2).word(3).text("Hand").word(10).text("Owner").word(11).text("Wrist").word(12);
+    older.add("ACTM",2).wide(42).byte(1).byte(1).byte(1).byte(0).word(1);
+    older.add("NOTM",2).word(10).word(1);
+    older.add("NOEN",2).word(11);
+    older.add("OVST",2).word(1);
+    older.add("OVRV",2).small(40).byte(2).word(12);
+    const auto legacy=older.decode();
+    check(std::get<std::string>(legacy.looks.at({142,true}).transforms.at(0).keys.at("Owner").at(0).data)=="Wrist",
+        "Legacy explicit string IDs in v2 transforms");
+}
+
 void testVersionOneInventory()
 {
     Example old;
@@ -299,6 +340,7 @@ int main()
 try {
     testFields();
     testLegacy();
+    testVersionTwoOverrideStrings();
     testVersionOneInventory();
     testOrder();
     testMalformed();

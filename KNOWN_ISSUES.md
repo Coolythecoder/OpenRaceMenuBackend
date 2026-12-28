@@ -2,6 +2,13 @@
 
 This file tracks limitations of the independent backend. Each release also includes its [parity matrix](PARITY_MATRIX.md) and [manual checks](RUNTIME_TESTS.md).
 
+## 1.2.2 save import and editor rebuilds
+
+- A Skyrim 1.5.97 player saw tattoos even though 1.2.1 rejected the original SKEE section at `OVRV` version 2. Other mods can apply tattoos independently. Verify the import in the log. A new save made after a failed import can lack that data. Retry the untouched original pair in a separate profile.
+- DDNG can report a missing `skee64.dll` even when the NiOverride calls are available. The optional [desktop generator](tools/DDNG.md) targets the two-provider DDNG check. It leaves gameplay logic unchanged. Regenerate after any DDNG or quest override update. Never install the generated override in VR.
+- [Poser Hotkeys Plus SSE](https://www.nexusmods.com/skyrimspecialedition/mods/17743) lists `NiOverride.pex` and `skee64.dll`. Its exact check and actor adjustments remain unverified. Do not rename or add a placeholder DLL. The backend defers to a loaded `skee64.dll`, and native clients can depend on the original binary.
+- The game receives a sex change before the frontend sends its callback. The timing log starts at that callback and cannot measure the earlier work. See [retest instructions](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
+
 ## 1.2.1 direct API and custom head parts
 
 The direct API returns no service before the backend has initialized, when it defers to original RaceMenu, or on a version mismatch. Check the service pointer, including for the optional Command provider. Earlier builds still support the existing SKSE message exchange.

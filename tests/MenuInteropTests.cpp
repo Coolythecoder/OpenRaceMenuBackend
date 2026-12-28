@@ -63,6 +63,15 @@ try {
         orm::menu::Warpaints catalog;
         for (const auto& item:args) catalog.add(item.get<std::string>());
         result=catalog.rows;
+    } else if (method=="warpaintDelta") {
+        orm::menu::WarpaintDelivery delivery;
+        for (const auto& batch:args.at(0)) {
+            const auto rows=batch.get<std::vector<std::string>>();
+            delivery.accepted(rows);
+        }
+        auto next=args.at(1).get<std::vector<std::string>>();
+        delivery.filter(next);
+        result=next;
     } else if (method=="hair") {
         orm::menu::HairReadback session;
         for (const auto& event:args) {
