@@ -1,0 +1,58 @@
+name: Build checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.preset }})
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [plugin, plugin-se]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Bootstrap pinned vcpkg
+        shell: pwsh
+        run: |
+          $baseline = (Get-Content -Raw vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          if ($baseline -notmatch '^[0-9a-f]{40}$') { throw 'Invalid vcpkg baseline' }
+          $root = Join-Path $env:RUNNER_TEMP 'orm-vcpkg'
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git $root
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg clone failed' }
+          git -C $root checkout --detach $baseline
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg checkout failed' }
+          & (Join-Path $root 'bootstrap-vcpkg.bat') -disableMetrics
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
+          "VCPKG_ROOT=$root" >> $env:GITHUB_ENV
+
+      - name: Configure, build and test
+        shell: cmd
+        env:
+          PRESET: ${{ matrix.preset }}
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          where cl || exit /b 1
+          where ninja || exit /b 1
+          python --version || exit /b 1
+          node --version || exit /b 1
+          cmake --preset %PRESET% -DBUILD_TESTING=ON || exit /b 1
+          cmake --build --preset %PRESET% --parallel 2 || exit /b 1
+          ctest --preset %PRESET% --no-tests=error
