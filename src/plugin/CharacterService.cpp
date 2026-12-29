@@ -422,7 +422,8 @@ IPresetInterface& provider()
     static characters::Provider api({
         [](const File& f,Actor& a) {return save(f,a);},
         [](const File& f,Actor& a,Flags flags) {return load(f,a,flags);},
-        reset
+        reset,
+        loadStandalonePreview
     });
     return api;
 }

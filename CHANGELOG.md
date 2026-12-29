@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2 public preview
+
+- Recognize the standalone OpenRaceMenu 1.0.1 browser's temporary tint name for isolated JSON previews. Keep ordinary character imports and exports under their existing path rules.
+- Apply the editor's missing-cosmetic checks in the 3D browser and show preset tattoos on the private preview model under the default player-only setting.
+- Identify the standalone preview DLL when checking installed files against a combined package.
+
 ## 1.3.1 public preview
 
 - Check both the active and base race before applying a staged NPC's face. Return failure while a switch is incomplete so Project Legacy can retry.

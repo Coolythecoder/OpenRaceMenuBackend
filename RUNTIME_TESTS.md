@@ -1,9 +1,30 @@
 # Runtime tests
 
+## Preset preview
+
+Use a disposable modern desktop profile and the combined 1.3.2
+ZIP. Keep the 1.3.1 package for rollback. The separate 3D model remains
+disabled on 1.5.97 and VR, where selection and Apply can still be tested.
+
+1. Let the combined ZIP supply the interface and all three DLLs. Restart
+   Skyrim. Note the player's face, body and tattoos before browsing.
+2. Preview a known working `.jslot` with an overlay, then switch to another
+   preset and back. Check the model and tattoos with player-only overlays on.
+   Cancel, save to a new slot and reload. Check that the player stayed
+   unchanged and no temporary preview actor entered the co-save.
+3. With test copies, try a missing optional cosmetic, a missing required
+   Sculpt host and malformed JSON. The first can fall back when a unique
+   compatible face remains. The other two must fail without changing the
+   player. Reopen a working preset after each failure.
+4. Apply the working preset deliberately and confirm the result after reload.
+   Record preview and Apply results separately. If a standalone client is
+   being diagnosed, check the backend log for `OpenRaceMenu preview failed`
+   and whether the combined package alone reproduces it.
+
 ## Project Legacy
 
-Use the combined **1.3.1 installer** in a separate profile with
-Project Legacy and its own requirements installed. Keep the original 1.3
+Use the combined **1.3.2 installer** in a separate profile with
+Project Legacy and its own requirements installed. Keep the 1.3.1
 installer for rollback. The two supplied ESPs have no RaceMenu master and
 their scripts do not require the filename bridge. Select any optional bridge
 or masters according to the other mods in the profile. Keep the supplied
@@ -52,11 +73,11 @@ to the static `aaBennyStaticWizardLamp` at `0x1D8064`. The override changes
 only this ID in `SKSE/Plugins/Relight/Configs/ProjectLegacy/wizardlamp.json`.
 Neither third-party archive is included in the installer or source tree.
 
-## 1.3.1 combined installer
+## 1.3.2 combined installer
 
 On a clean test profile disable earlier interface and backend packages. Install
-`OpenRaceMenuBackend-UI-1.3.1-public-preview-fomod.zip` and select the matching
-runtime. Confirm the backend and bridge report 1.3.1 and OpenRaceMenu reports
+`Open-Source-RaceMenu-1.3.2.zip` and select the matching
+runtime. Confirm the backend and bridge report 1.3.2 and OpenRaceMenu reports
 1.0.1. For Skyrim VR follow the [isolated headset checklist](VR.md). For the
 bundled frontend on each runtime, open a body slot's texture list and
 check entries from multiple packs. Preview a multichannel tattoo, cancel it

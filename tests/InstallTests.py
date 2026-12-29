@@ -546,6 +546,48 @@ def fomod_test(root):
         raise AssertionError("Incompatible shared payloads must stop the installer build")
 
 
+def preview_companion_test(root):
+    data = root / "Data"
+    companion = "SKSE/Plugins/OpenRaceMenu.dll"
+    marker = b"MZ\0SKEE could not load this preset\0"
+    for name in RUNTIME + FRONTEND:
+        put(data / name)
+    put(data / companion, marker)
+
+    def hints(result):
+        return [msg for msg in result.errors if "SKEE could not load this preset" in msg]
+
+    assert not hints(check(data))
+    for fomod in (False, True):
+        archive = root / "reference.zip"
+        with ZipFile(archive, "w") as out:
+            if fomod:
+                out.writestr("fomod/ModuleConfig.xml", b"<config/>")
+            for name in RUNTIME:
+                prefix = ("Modern/" if name.endswith(".dll") else "Common/") if fomod else ""
+                out.writestr(prefix + name, b"x" * len(marker) if name == companion else b"x")
+        with ZipFile(archive) as package:
+            result = check(data, package=package)
+            assert any(("exactly one matching" if fomod else "Installed file differs") in err
+                       for err in result.errors)
+            advice = hints(result)
+            assert len(advice) == 1 and companion in advice[0] and "bundled" in advice[0]
+            for other in (b"MZ unrelated", marker + b"ORM_GetPreviewAPI"):
+                put(data / companion, other)
+                assert not hints(check(data, package=package))
+            put(data / companion, marker)
+            with (data / companion).open("ab") as stream:
+                stream.truncate(64 * 1024 * 1024)
+            assert not hints(check(data, package=package))
+            put(data / companion, marker)
+    # A different DLL can fail even when this exact companion is in the ZIP.
+    with ZipFile(archive, "a") as out:
+        out.writestr("Legacy/" + companion, marker)
+    with ZipFile(archive) as package:
+        result = check(data, package=package)
+        assert result.errors and not hints(result)
+
+
 def bundled_test(root):
     data = root / "Data"
     archive = root / f"OpenRaceMenuBackend-UI-{bundle_preview.DISPLAY_VERSION}-public-preview-fomod.zip"
@@ -575,6 +617,7 @@ def main():
     with TemporaryDirectory() as temp:
         root = Path(temp)
         fomod_test(root / "installer")
+        preview_companion_test(root / "preview")
         bundled_test(root / "bundled")
         data = root / "Data"
         missing = check(data)

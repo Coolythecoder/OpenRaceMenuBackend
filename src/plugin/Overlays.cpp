@@ -1,6 +1,7 @@
 #include "StateQueries.h"
 #include "OverlayScene.h"
 #include "orm/OverlayProvider.h"
+#include "orm/Preview.h"
 #include "Configuration.h"
 #include "Items.h"
 #include "MenuEvents.h"
@@ -85,6 +86,40 @@ std::vector<Str> registerPaints(Tag,std::uint32_t region,std::vector<Str> rows)
     return menuLabels(nullptr,std::move(result),false);
 }
 
+// Standalone OpenRaceMenu brackets a preview with EraseOverlays(false)
+// after detaching the model and AddOverlays(false) once the model is ready.
+bool previewOverlay(Ref ref,orm::overlays::PreviewAction action) noexcept
+try {
+    const auto id=ref->GetFormID();
+    const bool clearing=action==orm::overlays::PreviewAction::clear;
+    const bool tracked=transientPreview(id);
+    if (!id || ref->IsDeleted() || (!tracked && !clearing)) return tracked;
+    if (!isGameThread()) {
+        // A tracked worker-side release stays transient until the next
+        // game-thread clear or deletion. The first erase can precede Load.
+        if (tracked || !ref->IsDynamicForm() || !ref->IsActor() || hasStoredAppearance(id)) return tracked;
+        postGame([handle=ref->GetHandle(),id,world=stateGeneration()] {
+            if (world!=stateGeneration() || transientPreview(id) || hasStoredAppearance(id)) return;
+            auto current=handle.get();
+            if (current && !current->IsDeleted() && current->GetFormID()==id)
+                overlays().EraseOverlays(current.get(),false);
+        });
+        return true;
+    }
+    auto* actor=ref->As<RE::Actor>();
+    if (!isolatedPreview(actor,RE::PlayerCharacter::GetSingleton()) || actor->GetActorBase()->IsDeleted())
+        return tracked;
+    // Before the first load there is no registration to erase. Writing an
+    // explicit "off" here would create two persistent rows even on failure.
+    if (!tracked) return !actor->Get3D1(false) && !actor->Get3D1(true) && !hasStoredAppearance(id);
+    if (clearing) forget(id);
+    else refresh(*actor);
+    return true;
+} catch (...) {
+    SKSE::log::error("Failed to update isolated preview overlays");
+    return true;
+}
+
 orm::overlays::Provider api({settings,
     [](Ref ref) {
         using State=orm::overlays::Membership;
@@ -105,7 +140,8 @@ orm::overlays::Provider api({settings,
     layers::resetMembership,layers::reset,layers::single,layers::batch,layers::build,
     [](Armor item) {return static_cast<unsigned>(item->GetSlotMask().underlying());},
     [](Addon part) {return static_cast<unsigned>(part->GetSlotMask().underlying());},
-    [](const char* key) {SKSE::log::warn("Overlay callback {} failed",key);}
+    [](const char* key) {SKSE::log::warn("Overlay callback {} failed",key);},
+    previewOverlay
 });
 }  // namespace
 

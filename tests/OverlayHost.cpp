@@ -123,6 +123,10 @@ try {
     api->AddOverlays(static_cast<Ref>(t.other));
     api->RemoveOverlays(nullptr);
     check(!t.changes,"Player and missing references");
+    api->AddOverlays(static_cast<Ref>(t.other),false);
+    check(std::string_view(t.action.data())=="preview" && !t.changes,"Missing preview refresh");
+    api->EraseOverlays(static_cast<Ref>(t.other),false);
+    check(std::string_view(t.action.data())=="clear preview" && !t.erases,"Preview reset used ordinary overlays");
     api->AddOverlays(npc);
     check(action("enable") && t.immediate && api->HasOverlays(npc),"Enable");
     api->RemoveOverlays(npc,false);

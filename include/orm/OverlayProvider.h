@@ -23,6 +23,7 @@ struct Batch {
     std::string format,path;
 };
 enum class Membership {missing,player,absent,member};
+enum class PreviewAction {apply,clear};
 
 // Keep references opaque at the native boundary. The engine adapter owns
 // all form lookups, scene changes and game-thread scheduling.
@@ -39,6 +40,7 @@ struct Bindings {
     unsigned (*armorMask)(Armor);
     unsigned (*addonMask)(Addon);
     void (*failure)(const char*);
+    bool (*preview)(Ref,PreviewAction){};
 };
 
 class Provider final : public interop::OverlayInterface {

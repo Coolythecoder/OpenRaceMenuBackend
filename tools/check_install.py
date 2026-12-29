@@ -17,6 +17,7 @@ MASTERS = ("RaceMenu.esp", "RaceMenuPlugin.esp")
 DISPLAY = "Textures/Interface/OpenRaceMenuBackend/ORMBackendSculpt.dds"
 BLANK = "Textures/Interface/OpenRaceMenuBackend/ORMEmptyOverlay.dds"
 PLUGIN_FILES = tuple(f"SKSE/Plugins/{s}.dll" for s in DLLS)
+COMPANION = "SKSE/Plugins/OpenRaceMenu.dll"
 STANDARD_BRIDGE = "SKSE/Plugins/OpenRaceMenuNative.dll"
 COMPAT_BRIDGE = "SKSE/Plugins/skee64.dll"
 COMPAT_FILES = tuple(COMPAT_BRIDGE if path == STANDARD_BRIDGE else path for path in PLUGIN_FILES)
@@ -778,6 +779,8 @@ class Report:
     matched: int = 0
 
     def compare(self, root, paths, package, prefix=""):
+        # Only record files for which both sides of the comparison exist.
+        compared = {}
         for rel in paths:
             path = root / rel
             if not path.is_file() or not path.stat().st_size:
@@ -790,12 +793,35 @@ class Report:
             except KeyError:
                 self.errors.append(f"Reference ZIP lacks {prefix}{rel}")
                 continue
+            compared[rel] = False
             if path.stat().st_size == entry.file_size:
                 with package.open(entry) as original, path.open("rb") as installed:
                     if digest(original) == digest(installed):
+                        compared[rel] = True
                         self.matched += 1
                         continue
             self.errors.append(f"Installed file differs from {Path(package.filename).name} for {rel}")
+        return compared
+
+    def preview_override(self, root):
+        # The standalone and bundled clients can both report version 1.0.1.
+        # Inspect only a mismatched companion and never load the DLL.
+        path = root / COMPANION
+        limit = 16 * 1024 * 1024
+        try:
+            size = path.stat().st_size
+            if size > limit:
+                return
+            with path.open("rb") as stream:
+                image = stream.read(size + 1)
+        except OSError:
+            # The original mismatch still stands if a deployment replaces it.
+            return
+        if (len(image) == size and image.startswith(b"MZ") and
+                b"SKEE could not load this preset" in image and b"ORM_GetPreviewAPI" not in image):
+            self.errors.append(f'{COMPANION} contains the standalone preview error "SKEE could not load this preset". '
+                               'Let the bundled OpenRaceMenu.dll for your Skyrim version win file conflicts, '
+                               'then restart Skyrim.')
 
     def compare_fomod(self, root, package):
         self.compare(root, COMMON_FILES, package, "Common/")
@@ -808,12 +834,15 @@ class Report:
         files = COMPAT_FILES if compat else PLUGIN_FILES
         suffix = "Compat/" if compat else "/"
         matches = []
+        companions = set()
         targets = [("Legacy", "1.5.97"), ("Modern", "1.6.640 through 1.7.x")]
         if not compat and "VR/SKSE/Plugins/OpenRaceMenuBackend.dll" in package.namelist():
             targets.append(("VR", "VR 1.4.15"))
         for folder, version in targets:
             candidate = Report()
-            candidate.compare(root, files, package, folder + suffix)
+            compared = candidate.compare(root, files, package, folder + suffix)
+            if COMPANION in compared:
+                companions.add(compared[COMPANION])
             if not candidate.errors:
                 matches.append(version)
         if len(matches) != 1:
@@ -822,6 +851,8 @@ class Report:
                                    "Do not install original RaceMenu or rename the standard bridge.")
             self.errors.append("Expected exactly one matching FOMOD runtime. Check all three backend DLLs "
                                "for missing files, overrides or a mix of Skyrim versions.")
+            if companions == {False}:
+                self.preview_override(root)
             return
         self.matched += len(files)
         self.notes.append(f"All three DLLs match the FOMOD selection for Skyrim {matches[0]}.")
@@ -926,7 +957,9 @@ def check(root, profile=None, package=None, addon=None, *, check_refs=False, fro
             addon = package
             master_prefix = "Masters/"
     else:
-        report.compare(root, names, package)
+        compared = report.compare(root, names, package)
+        if compared.get(COMPANION) is False:
+            report.preview_override(root)
         if (root / COMPAT_BRIDGE).exists():
             report.errors.append("Unverified skee64.dll. Supply the matching FOMOD with --package to check "
                                  "the compatibility bridge. Do not install both bridge filenames.")

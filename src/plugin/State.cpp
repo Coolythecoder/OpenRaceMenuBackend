@@ -805,6 +805,16 @@ AppearanceData actorLook(RE::Actor& actor)
 
 std::uint64_t stateGeneration() noexcept {return generation.load();}
 bool gameActive() noexcept {return active.load();}
+bool transientPreview(std::uint32_t id)
+{
+    std::scoped_lock lock(stateMutex);
+    return transient.contains(id);
+}
+bool hasStoredAppearance(std::uint32_t id)
+{
+    std::scoped_lock lock(stateMutex);
+    return appearances.contains({id,false}) || appearances.contains({id,true});
+}
 std::uint64_t playerPresetRevision() noexcept {return playerRevision.load();}
 
 void beginCameraSession(bool open)
@@ -1102,9 +1112,10 @@ static void enqueueRefresh(RE::FormID id,Refresh reason)
 
 void requestTransforms(RE::FormID id,std::optional<TransformTarget> target)
 {
-    if (!active || !id) return;
+    // Isolated previews apply transforms synchronously during refresh().
+    if (!active || !id || transientPreview(id)) return;
     postGame([id,version=generation.load(),target=std::move(target)] {
-        if (version!=generation || !active) return;
+        if (version!=generation || !active || transientPreview(id)) return;
         try {
             auto* ref=RE::TESForm::LookupByID<RE::TESObjectREFR>(id);
             if (!ref || ref->IsDeleted()) return;

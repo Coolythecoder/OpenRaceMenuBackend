@@ -9,6 +9,7 @@
 namespace orm::plugin {
 
 const std::filesystem::path& gameRoot();
+bool loadStandalonePreview(const std::string& path,RE::Actor& actor);
 menu::PresetEpoch presetEpoch() noexcept;
 menu::PresetOwner presetOwner();
 void rebuildSliders(RE::RaceSexMenu& menu, RE::PlayerCharacter& player);

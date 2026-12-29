@@ -1,5 +1,18 @@
 # Implementation progress
 
+## 1.3.2 preset previews
+
+The standalone client sends a generated tint path outside the normal CharGen
+tree. The native host reproduced rejection of this request with all four
+apply flags. The adapter now recognizes the generated name only as a preview
+request. It passes the validated JSON preset path to the same isolated actor
+loader as the bundled companion. It never reads or writes that tint path.
+
+The first detached clear skips empty registrations. The preview uses
+transient appearance and body data, refreshes after the model is ready and
+skips queued transform updates. The original report supplied no preset or
+logs. Live rendering and cleanup still need the [runtime check](RUNTIME_TESTS.md#preset-preview).
+
 ## 1.3.1 Project Legacy compatibility
 
 Explicit CharGen NPC loads check the base and active race before editing a

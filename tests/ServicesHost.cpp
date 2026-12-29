@@ -128,6 +128,10 @@ void dispatch()
     CHECK(presets->SavePreset(slot,tint,actor) && trace->saves==1);
     CHECK(!presets->SavePreset("../invalid.jslot",tint,actor) && trace->saves==1);
     CHECK(!presets->LoadPreset(slot,"../invalid.dds",actor) && !trace->loads);
+    constexpr auto preview=R"(textures\interface\openrm\cache\presets\preset-740-360012-3-tint.dds)";
+    CHECK(presets->LoadPreset(slot,preview,actor,static_cast<Flags>(15)) && !trace->loads);
+    CHECK(!presets->SavePreset(slot,preview,actor) && trace->saves==1);
+    CHECK(!presets->LoadPreset(slot,preview,actor,static_cast<Flags>(7)) && !trace->loads);
     CHECK(manager->RegisterFlushCallback("a",mutate) && !manager->RegisterFlushCallback("a",record));
     CHECK(manager->RegisterFlushCallback("b",record));
     Observer handler;

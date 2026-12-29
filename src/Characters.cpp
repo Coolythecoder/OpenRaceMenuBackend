@@ -2,6 +2,7 @@
 #include "orm/MenuData.h"
 #include "orm/Materials.h"
 #include "orm/Skeleton.h"
+#include <charconv>
 #include <map>
 #include <tuple>
 #include <utility>
@@ -29,6 +30,35 @@ bool relative(std::string_view path)
         if (slash == path.npos) return true;
         path.remove_prefix(slash+1);
     }
+}
+
+// The original OpenRaceMenu 1.0.1 browser sends its temporary DDS name
+// through IPresetInterface. Recognize only the generated request shape.
+// This is a dispatch marker, never a path to read, store or write.
+bool previewTint(std::string_view requested)
+{
+    if (requested.size()>1024) return false;
+    const auto normalizedPath=lower(normalized(requested));
+    std::string_view name=normalizedPath;
+    constexpr std::string_view prefix="textures/interface/openrm/cache/presets/preset-";
+    constexpr std::string_view suffix="-tint.dds";
+    if (name.size()<prefix.size()+suffix.size()+5 || !name.starts_with(prefix) || !name.ends_with(suffix))
+        return false;
+    name.remove_prefix(prefix.size());
+    name.remove_suffix(suffix.size());
+    // Decimal process ID, session tick and request serial.
+    std::uint32_t pid{};
+    std::uint64_t tick{},serial{};
+    const auto field=[&](auto& value,char delimiter) {
+        const auto* end=name.data()+name.size();
+        const auto [next,error]=std::from_chars(name.data(),end,value);
+        if (error!=std::errc{}) return false;
+        if (!delimiter) return next==end;
+        if (next==end || *next!=delimiter) return false;
+        name.remove_prefix(static_cast<std::size_t>(next-name.data())+1);
+        return true;
+    };
+    return field(pid,'-') && pid && field(tick,'-') && field(serial,0);
 }
 
 // Applying a preset updates each registered skin property. Clearing the
@@ -176,6 +206,12 @@ try {
 bool Provider::LoadPreset(const char* path,const char* tint,RE::Actor* actor,Flags flags)
 try {
     if (!path || !actor || (static_cast<std::uint32_t>(flags) & ~std::uint32_t(kPresetApplyAll))) return false;
+    if (tint && previewTint(tint)) {
+        if (flags!=kPresetApplyAll || !callbacks_.preview) return false;
+        const auto file=File::parse(path);
+        return file && !file->binary && lower(file->slot).starts_with("skse/plugins/chargen/presets/") &&
+            callbacks_.preview(file->slot,*actor);
+    }
     const auto file = File::parse(path,tint ? tint : "");
     return file && callbacks_.load(*file,*actor,flags);
 } catch (...) {return false;}
@@ -212,6 +248,10 @@ Assignment prepare(AppearanceData selected,Destination target)
     skeleton::discard(selected);
     auto body=std::exchange(selected.body,{}); // stored in BODY, never in LOOK
     if (target==Destination::npc && !selected.overlays && !selected.overrides.empty())
+        selected.overlays=true;
+    // Preview actors are private NPCs even when previewing a player preset.
+    // Opt in only actual overlay nodes and preserve an explicit opt-out.
+    if (target==Destination::preview && !selected.overlays && materials::active(selected,false))
         selected.overlays=true;
     const auto bytes=target!=Destination::preview && !selected.empty() ? serializeAppearance(selected).size() : 0;
     return {std::move(selected),std::move(body),target,bytes};

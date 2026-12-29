@@ -1,5 +1,24 @@
 # Known issues
 
+## Preset browser
+
+Standalone OpenRaceMenu 1.0.1 displays “SKEE could not load this preset”
+when the native call for its separate preview actor fails. Preview and Apply
+are separate operations. The message alone cannot establish which preset,
+dependency or installation failed.
+
+Check the winning `SKSE/Plugins/OpenRaceMenu.dll` in MO2 or Vortex. Use the
+combined installer for your runtime, disable the standalone interface and
+restart Skyrim. Both DLLs can report 1.0.1. The installation checker
+can compare the deployed files with the ZIP and flag the standalone DLL.
+
+Version 1.3.2 recognizes the standalone client's generated tint
+name on the game thread. It still rejects worker-thread scene edits. The
+bundled companion schedules the work on the game thread. Missing cosmetic
+assets can still change the result. Install required head and Sculpt files.
+If a preset still fails, collect the preset, the exact error, the runtime
+and the backend and companion logs. See the [test steps](RUNTIME_TESTS.md#preset-preview).
+
 ## Project Legacy in 1.3.1
 
 The [offline checks](RUNTIME_TESTS.md#project-legacy) exercise the supplied Papyrus

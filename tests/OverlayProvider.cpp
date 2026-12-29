@@ -73,7 +73,12 @@ Provider api({
     },
     [](Armor item) {return item==trace.armor ? 0x182U : 0U;},
     [](Addon part) {return part==trace.addon ? 0x402U : 0U;},
-    [](const char*) {++trace.failures;}
+    [](const char*) {++trace.failures;},
+    [](Ref ref,PreviewAction action) {
+        if (ref!=trace.other) return false;
+        record(action==PreviewAction::apply ? "preview" : "clear preview",ref);
+        return true;
+    }
 });
 }  // namespace
 

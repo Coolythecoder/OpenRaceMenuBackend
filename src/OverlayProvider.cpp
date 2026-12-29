@@ -104,7 +104,11 @@ bool Provider::HasOverlays(Ref ref)
     return state==Membership::player || state==Membership::member;
 }
 
-void Provider::AddOverlays(Ref ref,bool immediate) {enable(ref,true,immediate);}
+void Provider::AddOverlays(Ref ref,bool immediate)
+{
+    if (ref && !immediate && game_.preview && game_.preview(ref,PreviewAction::apply)) return;
+    enable(ref,true,immediate);
+}
 void Provider::RemoveOverlays(Ref ref,bool immediate) {enable(ref,false,immediate);}
 
 void Provider::RevertOverlays(Ref ref,bool diffuse,bool immediate)
@@ -120,6 +124,7 @@ void Provider::RevertOverlay(Ref ref,const char* name,skee_u32 armor,skee_u32 ad
 void Provider::EraseOverlays(Ref ref,bool immediate)
 {
     if (!ref) return;
+    if (!immediate && game_.preview && game_.preview(ref,PreviewAction::clear)) return;
     RevertOverlays(ref,true,immediate);
     game_.erase(ref);
 }

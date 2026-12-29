@@ -2,7 +2,7 @@
 
 This is a headset test build for **Skyrim VR 1.4.15**. It has passed offline
 loader, layout and editor tests. It has not been run in a headset.
-The combined 1.3.1 installer includes a dedicated VR choice.
+The combined 1.3.2 installer includes a dedicated VR choice.
 
 ## Installation for testing
 

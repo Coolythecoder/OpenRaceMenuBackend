@@ -203,6 +203,45 @@ void provider()
     check(calls == 4,"Rejected input did not dispatch");
 }
 
+void standalonePreview()
+{
+    constexpr auto path="SKSE/Plugins/CharGen/Presets/Pack/Face A.jslot";
+    constexpr auto cache="textures/interface/openrm/cache/presets/";
+    const auto generated=std::string(cache)+"preset-42-12345678900-9-tint.dds";
+    const auto all=IPresetInterface::kPresetApplyAll;
+    RE::Actor model,other;
+    unsigned previews{},persistent{};
+    characters::Callbacks callbacks{
+        [&](const auto&,auto&) {++persistent;return true;},
+        [&](const auto&,auto&,auto) {++persistent;return true;},{}};
+    characters::Provider withoutPreview(callbacks);
+    check(!withoutPreview.LoadPreset(path,generated.c_str(),&model,all),"Missing preview callback");
+    callbacks.preview=[&](const std::string& file,RE::Actor& actor) {
+        ++previews;
+        return file==path && &actor==&model;
+    };
+    characters::Provider provider(callbacks);
+    check(provider.LoadPreset(path,generated.c_str(),&model,all),"Standalone preview was rejected");
+    check(provider.LoadPreset(R"(Data\SKSE\Plugins\CharGen\Presets\Pack\Face A.jslot)",
+        R"(DATA\Textures\Interface\OpenRM\Cache\Presets\PRESET-42-12345678900-9-TINT.DDS)",&model,all),
+        "Mixed case preview");
+    check(!provider.LoadPreset(path,generated.c_str(),&other,all),"Isolation refusal was ignored");
+    check(!provider.SavePreset(path,generated.c_str(),&model),"Preview path accepted for saving");
+    for (auto bad:{slot,"SKSE/Plugins/CharGen/Presets/Face.slot","SKSE/Plugins/CharGen/Presets2/Face.jslot",
+        "SKSE/Plugins/CharGen/Presets/../Face.jslot","SKSE/Plugins/CharGen/Presets/.jslot",
+        "SKSE/Plugins/CharGen/Presets/CON.jslot"}) {
+        check(!provider.LoadPreset(bad,generated.c_str(),&model,all),"Preview outside the JSON preset root");
+    }
+    for (auto bad:{"other.dds","preset-tint.dds","preset-0-25-1-tint.dds","preset-42-1-tint.dds","preset-42-1-2.dds",
+        "preset-42-1-2-tint.dds.bak","../preset-42-1-2-tint.dds","preset-42--2-tint.dds",
+        "preset-42-1-2-3-tint.dds","preset-42-1-x-tint.dds","preset-4294967296-1-1-tint.dds",
+        "preset-42-18446744073709551616-2-tint.dds"}) {
+        const auto invalid=std::string(cache)+bad;
+        check(!provider.LoadPreset(path,invalid.c_str(),&model,all),"Unrecognized preview marker");
+    }
+    check(previews==3 && !persistent,"Preview escaped into saved appearance state");
+}
+
 void bodyPresets()
 {
     using Table=std::unordered_map<std::string,float,obm::NameHash,obm::NameEqual>;
@@ -390,7 +429,12 @@ void prepareAssignment()
         check(parseAppearance(bytes)==staged->look,"Unsaveable projection");
         check(staged->jsonBytes==(staged==&preview ? 0 : bytes.size()),"Wrong projected JSON size");
     }
+    selected.overrides.push_back({"Body [Ovl0]",{}});
+    const auto painted=prepare(selected,Destination::preview);
+    check(!selected.overlays && painted.jsonBytes==0 && materials::visible(painted.look,false,true,false) &&
+        materials::visible(painted.look,false,false,false),"Preview tattoos lost under player-only overlays");
     selected.overlays=false;
+    check(prepare(selected,Destination::preview).look.overlays==false,"Preview enabled disabled overlays");
     check(prepare(selected,Destination::npc).look.overlays==false,"Lost explicit membership removal");
     selected.faceTextures[6]="../invalid.dds";
     for (const auto type:{Destination::player,Destination::npc}) {
@@ -723,6 +767,7 @@ try {
     mappedColors();
     fallback();
     provider();
+    standalonePreview();
     bodyPresets();
     preserveMaterialOwners();
     flags();

@@ -162,6 +162,9 @@ struct Callbacks {
     std::function<bool(const File&,RE::Actor&)> save;
     std::function<bool(const File&,RE::Actor&,Flags)> load;
     std::function<void()> reset;
+    // The standalone browser owns its tint image and its isolated actor.
+    // Pass only the validated preset path to the transient preview service.
+    std::function<bool(const std::string&,RE::Actor&)> preview{};
 };
 
 class Provider final : public IPresetInterface {

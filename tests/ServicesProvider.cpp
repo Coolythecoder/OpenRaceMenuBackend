@@ -45,7 +45,10 @@ characters::Provider presets({
         trace.flags=static_cast<unsigned>(flags);
         return valid(file,who);
     },
-    []{++trace.resets;}
+    []{++trace.resets;},
+    [](const std::string& path,RE::Actor& who){
+        return &who==&actor && path=="SKSE/Plugins/CharGen/Presets/Fixture.jslot";
+    }
 });
 struct Runtime final : UpdateRuntime {
     const std::thread::id owner=std::this_thread::get_id();
