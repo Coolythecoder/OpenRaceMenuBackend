@@ -94,6 +94,8 @@ These labels apply to the specific behavior shown. A verified exchange or decode
 
 | Integration | Status | Evidence and scope | Remaining checks |
 | --- | --- | --- | --- |
+| Project Legacy (December 24 build) | [1.3.1, offline only](RUNTIME_TESTS.md#project-legacy) | 48 scripts, 55 calls to 29 provided methods. Replayed export, load, overlay and staging branches with mocked native services. Tested split races, slot pairs, fractional opacity and independent DDS uploads. | Bind, switch, rebind and reload real vessels. Verify hair, sculpt, tint, overlays and body in game. |
+| Project Legacy ReLight Mood Pack | Optional local override | Checked the single wizard lamp placement and static record in the supplied ESP. The generator changes only the base form ID. | Verify the lamp with ReLight and the bedroom upgrade enabled. |
 | Devious Devices NG | Unmodified nightly startup check tested offline | [Installer bridge](tools/DDNG.md) passes the filename probe. Mfg Fix warning remains independent. | Verify heel offsets, removal and warnings in game. |
 | Poser Hotkeys Plus SSE | 2.5.1 English and Japanese quest checks tested offline | File and NiOverride version checks, position, scale and rotation calls and resets with simulated services. Also checks a 1.5.97 Address Library file. | Verify MCM, pose and restoration on a matching runtime. |
 | OpenRaceMenu 1.0.0 | Verified in game | 0.15.0 New Game, editor, six-part preset, 83 face sliders, 33 tint slots, Sculpt and save. The pinned preview parser also read a local preset offline. | Retain as a historical baseline for the 1.0.1 upgrade |

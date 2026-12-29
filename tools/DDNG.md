@@ -1,12 +1,12 @@
 # DDNG and Poser Hotkeys Plus
 
-Use **Filename compatibility for DDNG / Poser Hotkeys Plus** in `OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip` on desktop. This option is unavailable for VR. Pick the entry matching your Skyrim executable. This one choice covers both filename checks. Each mod keeps its own original scripts and requirements.
+Use **Filename compatibility for DDNG / Poser Hotkeys Plus** in `OpenRaceMenuBackend-UI-1.3.1-public-preview-fomod.zip` on desktop. This option is unavailable for VR. Pick the entry matching your Skyrim executable. This one choice covers both filename checks. Each mod keeps its own original scripts and requirements.
 
 ## Install or upgrade
 
 1. Use a separate test profile. Disable original RaceMenu, any earlier backend and any generated DDNG desktop override. Restore the normal winning DDNG quest script.
 2. Disable mods that patch private addresses in the original RaceMenu DLL. They may recognize the filename and crash the game. If your setup needs those patches, keep Standard mode while checking with their authors.
-3. Install the matching FOMOD option. Disable any standalone OpenRaceMenu UI. The 1.3 installer supplies the interface and all three DLLs in `Data/SKSE/Plugins`. Expect `OpenRaceMenuBackend.dll`, `OpenRaceMenu.dll` and the backend's own `skee64.dll`. There should be no `OpenRaceMenuNative.dll`. Never rename a DLL or install both bridges.
+3. Install the matching FOMOD option. Disable any standalone OpenRaceMenu UI. The 1.3.1 installer supplies the interface and all three DLLs in `Data/SKSE/Plugins`. Expect `OpenRaceMenuBackend.dll`, `OpenRaceMenu.dll` and the backend's own `skee64.dll`. There should be no `OpenRaceMenuNative.dll`. Never rename a DLL or install both bridges.
 4. Launch via SKSE. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend filename compatibility active via skee64.dll` and `Registered the CharGen Scaleform provider`. Follow the [in-game tests](../RUNTIME_TESTS.md#123-ddng-and-poser-hotkeys-plus).
 
 To return to Standard mode, replace the entire backend with the matching Standard choice. Verify that only `OpenRaceMenuNative.dll` remains as the bridge. Keep your existing optional masters and their load order.

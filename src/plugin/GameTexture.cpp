@@ -7,6 +7,7 @@
 #include "orm/MenuData.h"
 #include "orm/PresetFiles.h"
 
+#include <algorithm>
 #include <atomic>
 #include <format>
 
@@ -14,7 +15,7 @@ namespace orm::plugin {
 
 namespace {
 
-TexturePtr gameTexture(graphics::Texture&& image)
+TexturePtr wrapSquare(graphics::Texture& image)
 {
     if (!image) return {};
     // Keep the existing in-memory handoff for square 2D textures with an
@@ -37,6 +38,13 @@ TexturePtr gameTexture(graphics::Texture&& image)
             return tex;
         }
     }
+    return {};
+}
+
+TexturePtr gameTexture(graphics::Texture&& image)
+{
+    if (!image) return {};
+    if (auto wrapped=wrapSquare(image)) return wrapped;
     auto* renderer=RE::BSGraphics::Renderer::GetSingleton();
     if (!renderer) return {};
     std::string dds;
@@ -67,6 +75,29 @@ TexturePtr sourceTexture(const std::string& path)
     RE::BSShaderManager::GetTexture(path.c_str(),true,texture,false);
     auto* src = texture ? netimmerse_cast<RE::NiSourceTexture*>(texture.get()) : nullptr;
     return TexturePtr{src};
+}
+
+TexturePtr faceTintTexture(const std::string& path)
+{
+    // Project Legacy can rebind the same named character during one game.
+    // A filename-only texture cache would reuse the previous face. Keep
+    // the real path in the preset and give this shader a private image.
+    auto key=lower(path);
+    std::ranges::replace(key,'\\','/');
+    if (key.starts_with("textures/chargen/exported/") && isGameThread()) {
+        auto* renderer=RE::BSGraphics::Renderer::GetSingleton();
+        if (renderer) {
+            if (auto bytes=files::readTint(gameRoot(),path)) {
+                graphics::Texture image;
+                {
+                    RenderLock guard(*renderer);
+                    image=graphics::uploadTint(renderer->GetRuntimeData().forwarder,*bytes);
+                }
+                if (auto wrapped=wrapSquare(image)) return wrapped;
+            }
+        }
+    }
+    return sourceTexture(path);
 }
 
 namespace items {

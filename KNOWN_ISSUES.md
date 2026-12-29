@@ -1,5 +1,20 @@
 # Known issues
 
+## Project Legacy in 1.3.1
+
+The [offline checks](RUNTIME_TESTS.md#project-legacy) exercise the supplied Papyrus
+scripts against simulated native services. They do not verify the Project Legacy
+DLL, race transition timing, hair correction, lighting or the final rendered face.
+An unfinished race change returns failure so the caller can retry. The backend
+does not force a temporary invisible race onto the NPC base during recovery.
+
+The private face texture path covers square, loose CharGen exports on the game
+thread. Other textures and unavailable wrappers use Skyrim's normal loader,
+which can reuse cached textures. A face export still needs a readable rendered
+tint. If capture fails, an older slot can remain on disk. Check the log and
+the pair's timestamps before trusting a rebind. No Project Legacy registry
+changes or cleanup are performed by the backend.
+
 ## 1.3 public preview
 
 The [combined installer](README.md#choosing-a-download) includes the interface.

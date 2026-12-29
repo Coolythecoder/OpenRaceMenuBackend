@@ -19,6 +19,7 @@ Armor currentSkin(RE::Actor& actor,std::uint32_t mask);
 std::string blankTexture();
 void initialize();
 void release(RE::FormID id);
+void invalidateFaceTint(RE::FormID id);
 void apply(RE::Actor& actor, const AppearanceData& data);
 void onEquipment(RE::Actor& actor, const AppearanceData& data);
 void schedule(Ref ref, bool immediate = false);

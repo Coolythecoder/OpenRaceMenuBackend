@@ -7,6 +7,7 @@ namespace orm::plugin {
 
 using TexturePtr = RE::NiPointer<RE::NiSourceTexture>;
 TexturePtr sourceTexture(const std::string& path);
+TexturePtr faceTintTexture(const std::string& path);
 
 class RenderLock {
 public:

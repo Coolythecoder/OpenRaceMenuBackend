@@ -35,6 +35,7 @@ struct Change {
     items::TintImages images{};
     std::uint64_t tintRevision{};
     bool tangentSpace{};
+    bool reloadTint{};
 };
 using Scene=std::map<Shape*,Change>;
 std::recursive_mutex mutex;
@@ -176,7 +177,7 @@ bool replace(Scene& scene, Shape* shape, const Properties& values, const dyes::M
                     items::textureFor(material,i).get()!=row.images[i].get())) previous.rendered&=~(1U<<i);
         } else previous.rendered=0;
     }
-    if (own && row.values==values && row.dyes==masksToApply && row.tangentSpace==corrected &&
+    if (own && !row.reloadTint && row.values==values && row.dyes==masksToApply && row.tangentSpace==corrected &&
         (masksToApply.empty() || (compatible && previous.rendered==interop::updateSlots(masksToApply,3)))) {
         if (published) *published=previous.rendered;
         return true;
@@ -547,6 +548,16 @@ TintImage currentTint(RE::Actor& actor,RE::BSGeometry& shape,unsigned slot)
     auto& material=*static_cast<RE::BSLightingShaderMaterialBase*>(light->material);
     if (items::textureFor(material,slot).get()!=change.images[slot].get()) return {};
     return {change.images[slot],items::texturePath(material,slot)};
+}
+
+void invalidateFaceTint(RE::FormID id)
+{
+    // Reset3D can retain the same shape and slot values during a rebind.
+    std::scoped_lock guard(mutex);
+    if (const auto scene=scenes.find(id);scene!=scenes.end()) {
+        for (auto& [shape,row]:scene->second.value)
+            if (get(row.values,9,6)) row.reloadTint=true;
+    }
 }
 
 void release(RE::FormID id)

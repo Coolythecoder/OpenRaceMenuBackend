@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 public preview
+
+- Check both the active and base race before applying a staged NPC's face. Return failure while a switch is incomplete so Project Legacy can retry.
+- Validate the rendered tint before exporting a character. Prefer staged DDS files and refresh the private face texture when the same name is reused.
+- Add an offline Project Legacy script probe and a separate local generator for the December 24 ReLight Mood Pack's wizard lamp correction.
+
 ## 1.3 public preview
 
 - Fix Vortex Lite's XML parsing error at line 1, position 39 in the combined installer. All 17 installation plans passed offline verification with the native installer engine.

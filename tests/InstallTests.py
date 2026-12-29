@@ -548,10 +548,12 @@ def fomod_test(root):
 
 def bundled_test(root):
     data = root / "Data"
-    archive = root / "OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip"
+    archive = root / f"OpenRaceMenuBackend-UI-{bundle_preview.DISPLAY_VERSION}-public-preview-fomod.zip"
     logs = root / "logs"
+    version = bundle_preview.VERSION
     put(logs / "OpenRaceMenuBackend.log",
-        b"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v1-3-0-0 (Skyrim VR 1.4.15, SKSEVR 2.0.12, VR Address Library 0.328.0)\n")
+        (f"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v{version.replace('.', '-')}-0 "
+         "(Skyrim VR 1.4.15, SKSEVR 2.0.12, VR Address Library 0.328.0)\n").encode())
     with ZipFile(archive, "w") as output:
         output.writestr("fomod/ModuleConfig.xml", b"<config/>")
         for name in RUNTIME + FRONTEND:
@@ -561,7 +563,7 @@ def bundled_test(root):
         result = check(data, package=package, logs=logs)
         assert not result.errors and result.matched == len(RUNTIME) + len(FRONTEND)
         assert any("FOMOD selection for Skyrim VR 1.4.15" in n for n in result.notes)
-        assert any("version 1.3.0" in n for n in result.notes)
+        assert any(f"version {version}" in n for n in result.notes)
         put(data / FRONTEND[0], b"unrelated menu")
         assert any(FRONTEND[0] in e for e in check(data, package=package).errors)
         put(data / FRONTEND[0])

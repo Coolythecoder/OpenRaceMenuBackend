@@ -1,14 +1,21 @@
-# OpenRaceMenuBackend 1.3.0
+# OpenRaceMenuBackend 1.3.1
 
-**Public preview. Install the combined 1.3 FOMOD in Mod Organizer 2 or Vortex.** The installer includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), backend, scripts and three matching DLLs. Disable standalone OpenRaceMenu UI packages and original RaceMenu in this profile.
+**Public preview. Install the combined 1.3.1 FOMOD in Mod Organizer 2 or Vortex.** The installer includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), backend, scripts and three matching DLLs. Disable standalone OpenRaceMenu UI packages and original RaceMenu in this profile.
+
+## What's new in 1.3.1
+
+- **Project Legacy.** CharGen now checks the vessel's active and base race before applying a face. While a switch is incomplete, the caller can retry. The backend validates exported face tints and refreshes eligible loose textures when a character is rebound under the same name.
+- **Compatibility checks.** The [offline probe and live checklist](RUNTIME_TESTS.md#project-legacy) cover the December 24 Project Legacy scripts. In-game confirmation is pending. Install Project Legacy separately. Its two ESPs do not require the optional RaceMenu masters.
+- **Optional lighting.** The separate lamp generator corrects the ReLight Mood Pack's wizard lamp base ID using the original ESP and JSON. The installer contains no Project Legacy or Mood Pack files.
+- **Versions.** The backend and bridge report 1.3.1. The frontend companion remains at 1.0.1. The co-save format and optional masters are unchanged.
 
 ## 1.3 Vortex installer fix
 
-The corrected `v1.3` source omits the XML declarations that caused Vortex Lite to stop at line 1, position 39. The fix changes only the two installer XML files. All 80 other files are identical, so a working 1.3 installation needs no update.
+The corrected `v1.3` source omits the XML declarations that caused Vortex Lite to stop at line 1, position 39. The original 1.3 installer and the corrected 1.3 installer differ only in the two installer XML files. Version 1.3.1 carries that fix forward alongside the Project Legacy changes.
 
-If installation failed, install `Open-Source-RaceMenu-1.3-FOMOD-Fix.zip`, enable it and deploy before loading an existing save. The SHA-256 of this corrected archive is `b303fccf54f540f90afee81f8f75680d1212706ace95ea92c6f53cf1d0067632`. Local builds retain the original output filename.
+For the earlier 1.3 release, the corrected installer is `Open-Source-RaceMenu-1.3-FOMOD-Fix.zip`. The SHA-256 of the corrected 1.3 archive is `b303fccf54f540f90afee81f8f75680d1212706ace95ea92c6f53cf1d0067632`.
 
-## What's new in 1.3
+## Features added in 1.3
 
 - **One installer.** Choose Skyrim 1.5.97, 1.6.640 through 1.7.x, or experimental Skyrim VR 1.4.15. The backend and bridge report 1.3.0. The bundled companion retains version 1.0.1. The co-save format and optional desktop masters are unchanged.
 - **Paint picker.** Open a slot and choose **Texture**. The menu reads the backend's native catalog, keeps existing registration labels, filters makeup by race and sex and preserves slider order. **View base skin texture** shows a detected skin path when available. Some packs can register missing images.
@@ -21,7 +28,7 @@ If installation failed, install `Open-Source-RaceMenu-1.3-FOMOD-Fix.zip`, enable
 > The OpenRaceMenu team [announced that the next interface update will block this backend](https://www.nexusmods.com/skyrimspecialedition/mods/205760?tab=posts&comment_id=182730624).
 > Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it.
 
-The published 1.2.4 desktop installer requires that separate interface. Disable both packages before testing 1.3.
+The published 1.2.4 desktop installer requires that separate interface. Disable both packages before testing 1.3.1.
 
 ## Included changes from 1.2.4
 
@@ -67,7 +74,7 @@ With Mirror enabled, Sculpt pairs points on the original head and reflects each 
 
 ## Which file to install
 
-Use the [combined 1.3 installer](README.md#choosing-a-download) in your mod manager. Install these prerequisites separately.
+Use the [combined 1.3.1 installer](README.md#choosing-a-download) in your mod manager. Install these prerequisites separately.
 
 | Runtime choice | Requirements |
 | --- | --- |
@@ -83,13 +90,13 @@ Use the [combined 1.3 installer](README.md#choosing-a-download) in your mod mana
 
 1. Use a separate profile and keep a backup of each `.ess` with its matching `.skse`. Install SKSE and Address Library matching your Skyrim runtime, plus the Microsoft x64 Visual C++ runtime.
 2. Disable the separate OpenRaceMenu interface and older backends. Disable original RaceMenu, its DLL, scripts, repacked archives and standalone OpenBodyMorph providers.
-3. Open the 1.3 FOMOD through your mod manager. Check that the bundled interface and all three DLLs come from the same package. In MO2, check the Data tab. Load required desktop masters before their dependents.
+3. Open the 1.3.1 FOMOD through your mod manager. Check that the bundled interface and all three DLLs come from the same package. In MO2, check the Data tab. Load required desktop masters before their dependents.
 4. Keep your usual meshes, morph files and texture packs. Launch through the matching SKSE loader. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-3-0-0` and `Registered the CharGen Scaleform provider`. Look for `Verified and installed VR RaceSexMenu` in the VR companion log.
 5. Load a disposable character before using a normal save. Check the editor, existing appearance and equipment. Save in a new slot, restart and check the character again.
 
 ## Compatibility and limits
 
-The combined 1.3 preview awaits [in-game testing](RUNTIME_TESTS.md). The previous 1.1 build passed editor and mirrored Sculpt checks on both Skyrim 1.5.97 and 1.7.104. In the [1.0.2 Eldergleam NG session](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) on Skyrim 1.5.97, the tester confirmed Sculpt worked. The backend recorded 12 mirrored edits on a male Nord. The exact SMP hairstyle from the original report has only been retested off-screen.
+The combined 1.3.1 preview awaits [in-game testing](RUNTIME_TESTS.md). The previous 1.1 build passed editor and mirrored Sculpt checks on both Skyrim 1.5.97 and 1.7.104. In the [1.0.2 Eldergleam NG session](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) on Skyrim 1.5.97, the tester confirmed Sculpt worked. The backend recorded 12 mirrored edits on a male Nord. The exact SMP hairstyle from the original report has only been retested off-screen.
 
 The 1.0.0 release passed an in-game launch and existing-save load on Skyrim 1.7.104 with SKSE 2.3.1. All four backend records loaded, both saved tattoo slots matched in first and third person, and OBody connected through BodyMorph v5.
 
@@ -97,7 +104,7 @@ In a second session, Skyrim loaded a larger save and wrote a new save pair. Offl
 
 The earlier 0.17 series tests covered presets, editor and Sculpt use, camera recall, OBody NG 5.3.0, High Poly Head, equipment, skeletons, physics and two ObiTTS tattoos. Those results apply to the tested profile. These earlier tests did not cover VR.
 
-If the stock character editor opens, check that the bundled 1.3 interface is enabled and deployed. You should have `Interface/racesex_menu.swf`, nine SWFs under `Interface/openrm/`, `Interface/openrm/openrm.ini` and ten translation files. The companion can load successfully with only the translations installed.
+If the stock character editor opens, check that the bundled 1.3.1 interface is enabled and deployed. You should have `Interface/racesex_menu.swf`, nine SWFs under `Interface/openrm/`, `Interface/openrm/openrm.ini` and ten translation files. The companion can load successfully with only the translations installed.
 
 Mods that patch `skee64.dll` directly or require original RaceMenu assets can be incompatible. The optional masters provide a limited set of records. Custom NPC FaceGen, spell overlays, equipment dyes, suspended script calls and migration across different mod lists still have gaps in live coverage. Review the known issues before migrating a long-running save.
 

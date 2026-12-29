@@ -445,46 +445,131 @@ void raceSelectionTest()
     int a{},b{},c{};
     int* current=&a;
     int calls{};
-    const auto read=[&] {return current;};
+    const characters::ActorRaces<int> initial{&a,&a};
+    const auto read=[&] {return characters::ActorRaces<int>{current,current};};
     const auto change=[&](int* race) {++calls;current=race;};
     {
-        characters::RaceSelection selection(&a,&a,read,change);
+        characters::RaceSelection selection(initial,&a,read,change);
         check(selection.activate() && !calls,"Switched a matching race");
     }
     {
-        characters::RaceSelection selection(&a,&b,read,change);
+        characters::RaceSelection selection(initial,&b,read,change);
         check(selection.activate() && current==&b && calls==1,"Failed initial race switch");
     }
     check(current==&a && calls==2,"Rejected race not restored");
     try {
-        characters::RaceSelection selection(&a,&b,read,change);
+        characters::RaceSelection selection(initial,&b,read,change);
         check(selection.activate(),"Switch before validation");
         throw std::invalid_argument("Missing active tint");
     } catch (const std::invalid_argument&) {}
     check(current==&a && calls==4,"Pre-edit exception lost original race");
     {
-        characters::RaceSelection selection(&a,&b,read,[&](int*) {++calls;});
+        characters::RaceSelection selection(initial,&b,read,[&](int*) {++calls;});
         check(!selection.activate(),"Accepted a refused race");
     }
     check(current==&a && calls==5,"Repeated a refused switch");
     for (auto* other:std::array<int*,2>{&c,nullptr}) {
         current=&a;
-        characters::RaceSelection selection(&a,&b,read,change);
+        characters::RaceSelection selection(initial,&b,read,change);
         check(selection.activate(),"Switch prior to replacement");
         current=other;
     }
     check(!current && calls==7,"Rollback changed another actor or race");
     {
-        characters::RaceSelection selection(&a,&b,read,change);
+        characters::RaceSelection selection(initial,&b,read,change);
         check(!selection.activate() && !current,"Switched a retired actor");
     }
     current=&a;
     {
-        characters::RaceSelection selection(&a,&b,read,change);
+        characters::RaceSelection selection(initial,&b,read,change);
         check(selection.activate(),"Accepted actor switch");
         selection.beginEdit();
     }
     check(current==&b && calls==8,"Reversed an edited actor");
+}
+
+void stagedRaceTest()
+{
+    using Races=characters::ActorRaces<int>;
+    int requested{},invisible{},other{};
+    for (bool baseFirst:{true,false}) {
+        Races live{&other,&invisible};
+        unsigned attempts{};
+        {
+            characters::RaceSelection delayed(live,&requested,[&] {return live;},[&](int* next) {
+                ++attempts;
+                (baseFirst ? live.base : live.active)=next;
+            });
+            check(!delayed.activate(),"Accepted a partial race switch");
+        }
+        check(attempts==1,"Repeated a switch still in progress");
+    }
+    for (auto initial:{Races{&requested,&invisible},Races{&other,&requested},Races{&other,&invisible}}) {
+        auto live=initial;
+        const auto read=[&] {return live;};
+        unsigned calls{};
+        {
+            characters::RaceSelection refused(initial,&requested,read,[&](int*) {++calls;});
+            check(!refused.activate(),"Accepted a mismatched active and base race");
+        }
+        check(calls==1 && live==initial,"Failed staging switch changed actor");
+        const auto converge=[&](int* next) {++calls;live={next,next};};
+        {
+            characters::RaceSelection changed(initial,&requested,read,converge);
+            live.active=&other;
+            check(!changed.activate() && calls==1,"Overwrote an intervening race change");
+        }
+        live=initial;
+        {
+            characters::RaceSelection selected(initial,&requested,read,converge);
+            check(selected.activate() && calls==2 && live.matches(&requested),"Skipped staging race switch");
+            // Simulate failed post-switch validation. There is no single
+            // original race to restore in a split state.
+        }
+        check(live.matches(&requested) && calls==2,"Installed a transient race on the NPC base");
+    }
+}
+
+void stagedCharacterTest()
+{
+    Fixture fixture;
+    const auto& root=fixture.root;
+    const auto named=[](const std::string& name) {
+        return characters::File::parse("SKSE/Plugins/CharGen/Exported/"+name+".jslot",
+            "Textures/CharGen/Exported/"+name+".dds").value();
+    };
+    const auto temporary=named("PL_Slot3"),staged=named("Test_Character");
+    Preset player;
+    player.parts.push_back({3,0x123,"Skyrim.esm|000123"});
+    player.hairColor=0x542010;
+    player.tints.push_back({31,0x7F660055,"textures/actors/face.dds"});
+    player.extra.body["Waist"]["Shape"]=0.375f;
+    player.extra.overrides.push_back({"Body [Ovl0]",{{8,-1,4,0.625f},{9,0,2,std::string("overlays/test.dds")},
+        {7,-1,3,std::int32_t{-12345}}}});
+    const auto json=serializePreset(player,1,1);
+    check(files::saveSlot(root,temporary.slot,json,temporary.tint,"DDS first"),"Export slot pair");
+    const auto bytes=files::readSlot(root,temporary.slot),dds=files::readTint(root,temporary.tint);
+    check(bytes && dds && files::saveSlot(root,staged.slot,*bytes,staged.tint,*dds),"Stage character pair");
+    const auto preset=characters::readPreset(staged,true,[&](const auto& path) {return files::readSlot(root,path);});
+    check(preset && preset->parts==player.parts && preset->hairColor==player.hairColor &&
+        preset->tints==player.tints && files::readTint(root,staged.tint)==dds,"Lost actor or face tint in staging");
+    const auto look=characters::select({},preset->extra,static_cast<characters::Flags>(15));
+    auto assignment=characters::prepare(look,characters::Destination::npc);
+    auto& npc=assignment.look;
+    check(npc.overlays.value_or(false) && assignment.body==player.extra.body,"Missing NPC overlays or body");
+    const materials::Target node{materials::Kind::node,{},{},"Body [Ovl0]"};
+    for (int pass=0;pass<2;++pass) {
+        // Project Legacy replays type 4 as a boolean. Canonical type 4 is
+        // a float, already imported by LoadCharacterEx with all flags.
+        check(!materials::record(npc,node,{8,-1,5,false}),"Boolean replay replaced alpha");
+        for (const auto& prop:player.extra.overrides.front().values)
+            if (prop.type!=4) materials::record(npc,node,prop);
+        check(npc.overrides==player.extra.overrides,"Replay changed tattoo values");
+    }
+    check(files::saveSlot(root,staged.slot,json,staged.tint,"DDS updated") &&
+        files::readTint(root,staged.tint)=="DDS updated","Rebinding returned an old loose tint");
+    check(!files::readTint(root,staged.slot) && !files::readTint(root,"Textures/CharGen/../Old.dds") &&
+        !files::readTint(root,"Textures/Other/Test.dds"),"Tint read escaped CharGen");
 }
 
 void faceActivationTest()
@@ -644,6 +729,8 @@ try {
     prepareAssignment();
     filesTest();
     raceSelectionTest();
+    stagedRaceTest();
+    stagedCharacterTest();
     faceActivationTest();
     std::cout << "Preset interface, selection flags and character exports passed\n";
     return 0;

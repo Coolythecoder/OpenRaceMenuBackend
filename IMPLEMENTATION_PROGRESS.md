@@ -1,5 +1,19 @@
 # Implementation progress
 
+## 1.3.1 Project Legacy compatibility
+
+Explicit CharGen NPC loads check the base and active race before editing a
+vessel. A temporary runtime race can differ from the NPC base. A switch now
+reserves missing face data and rechecks assignment in either case. The code
+retains the existing shared-base guard and only rolls back a coherent prior
+race that it still owns.
+
+Character exports validate the face DDS before replacing the slot pair.
+Imports prefer newly staged loose files. Rebinding invalidates the actor's
+previous tint material and uses an independent GPU image for eligible exported
+face textures. The preset schema, co-save, Papyrus signatures and frontend
+remain unchanged. See the [client probe and test plan](RUNTIME_TESTS.md#project-legacy).
+
 ## 1.3 public preview
 
 The combined installer selects one runtime and one bridge. The interface and scripts

@@ -1,9 +1,24 @@
-# OpenRaceMenuBackend 1.3 with OpenRaceMenu
+# OpenRaceMenuBackend 1.3.1 with OpenRaceMenu
 
-**Version 1.3 public preview.** This installer includes the matching
+**Version 1.3.1 public preview.** This installer includes the matching
 OpenRaceMenu frontend. No separate interface or original RaceMenu download is
-needed. The backend and bridge report 1.3.0. The forked interface companion
+needed. The backend and bridge report 1.3.1. The forked interface companion
 keeps its own version number, 1.0.1.
+
+## Project Legacy compatibility test
+
+Install Project Legacy and its requirements separately. Select the standard
+runtime if Project Legacy is the only client that needs RaceMenu. Keep its
+OBody exclusion file. Try binding a character
+with a hairstyle, face paint, a partially transparent tattoo and a sculpt
+edit. Change the face paint, update the same slot and check the vessel again
+before and after saving and reloading. Watch for missing hair, changes in
+tattoo opacity or a vessel that stays invisible. If binding fails, keep
+ProjectLegacy.log and the backend log from that session.
+
+ReLight and the Mood Pack are optional. The separate lamp override for the
+December 24 pack must win the conflict for `wizardlamp.json`. Check the
+wizard lamp after enabling the shelter bedroom upgrade.
 
 ## Install with MO2 or Vortex
 
@@ -60,6 +75,6 @@ bundle. References to installing a separate UI apply to the older installer.
 
 ## Source and credits
 
-- The matching source package is `OpenRaceMenuBackend-1.3-source.zip`. The [backend repository](https://github.com/Coolythecoder/OpenRaceMenuBackend) tracks development.
+- The matching source package is `OpenRaceMenuBackend-1.3.1-source.zip`. The [backend repository](https://github.com/Coolythecoder/OpenRaceMenuBackend) tracks development.
 - [Frontend and UI build sources](https://github.com/Coolythecoder/open-racemenu/tree/d6396d52a623b135139c59d3888bc44a52718eeb), based on Wuerfelhusten's OpenRaceMenu 1.0.1
 - [Backend notices](THIRD_PARTY_NOTICES.md) and [interface notices](../OpenRaceMenuUI/THIRD_PARTY_NOTICES.md)

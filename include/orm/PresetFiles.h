@@ -54,6 +54,7 @@ struct FaceId {
 };
 // Only the specific controlled roots used by CharGen are accepted.
 std::optional<std::string> readSlot(const std::filesystem::path& gameRoot,std::string_view relative);
+std::optional<std::string> readTint(const std::filesystem::path& gameRoot,std::string_view relative);
 bool saveSlot(const std::filesystem::path& gameRoot,std::string_view relative,std::string_view bytes,
     std::string_view tintPath = {},std::string_view dds = {},std::string_view headPath = {},std::string_view nif = {});
 struct FaceInstall {

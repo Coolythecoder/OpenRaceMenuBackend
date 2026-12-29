@@ -65,5 +65,8 @@ bool copyDisplay(const Texture& source,void* destinationView);
 bool matchesTexture(const Texture& source,void* loadedView);
 std::string captureDDS(void* view,void* fallbackImage = nullptr);
 bool validTint(std::string_view dds);
+// A staged CharGen path can be overwritten while the old texture is live.
+// Build an independent image and preserve the original format and mip chain.
+Texture uploadTint(void* device,std::string_view dds);
 
 }  // namespace orm::graphics

@@ -83,7 +83,7 @@ bool copyDisplay(const Texture& source,void* destinationView)
     return SUCCEEDED(a->GetDeviceRemovedReason());
 }
 
-bool validTint(std::string_view dds)
+static bool decodeTint(std::string_view dds,DirectX::ScratchImage& pixels)
 {
     if (!dds.starts_with("DDS ") || dds.size() > 128*1024*1024) return false;
     DirectX::TexMetadata meta{};
@@ -94,8 +94,40 @@ bool validTint(std::string_view dds)
         meta.width*meta.height > 16*1024*1024 || DirectX::IsTypeless(meta.format) ||
         DirectX::IsDepthStencil(meta.format) || DirectX::IsVideo(meta.format) ||
         DirectX::BitsPerPixel(meta.format) > 64) return false;
-    DirectX::ScratchImage pixels;
     return SUCCEEDED(DirectX::LoadFromDDSMemory(raw,dds.size(),DirectX::DDS_FLAGS_NONE,nullptr,pixels));
+}
+
+bool validTint(std::string_view dds)
+{
+    DirectX::ScratchImage pixels;
+    return decodeTint(dds,pixels);
+}
+
+Texture uploadTint(void* device,std::string_view dds)
+{
+    using Microsoft::WRL::ComPtr;
+    DirectX::ScratchImage pixels;
+    if (!device || !decodeTint(dds,pixels)) return {};
+    const auto& meta=pixels.GetMetadata();
+    ComPtr<ID3D11ShaderResourceView> view;
+    if (FAILED(DirectX::CreateShaderResourceView(static_cast<ID3D11Device*>(device),
+        pixels.GetImages(),pixels.GetImageCount(),meta,&view)) || !view) return {};
+    ComPtr<ID3D11Resource> resource;
+    ComPtr<ID3D11Texture2D> image;
+    view->GetResource(&resource);
+    if (!resource || FAILED(resource.As(&image))) return {};
+    D3D11_TEXTURE2D_DESC desc{};
+    image->GetDesc(&desc);
+    if (desc.Width!=meta.width || desc.Height!=meta.height || desc.ArraySize!=1 ||
+        desc.MipLevels!=meta.mipLevels || desc.Format!=meta.format || desc.Format>UINT8_MAX) return {};
+    Texture result;
+    result.width=static_cast<std::uint16_t>(desc.Width);
+    result.height=static_cast<std::uint16_t>(desc.Height);
+    result.mips=static_cast<std::uint8_t>(desc.MipLevels);
+    result.format=static_cast<std::uint8_t>(desc.Format);
+    result.image=image.Detach();
+    result.view=view.Detach();
+    return result;
 }
 
 static std::string capture(void* handle,void* fallbackImage,bool material)

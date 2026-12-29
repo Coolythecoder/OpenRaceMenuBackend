@@ -532,6 +532,11 @@ std::optional<std::string> readSlot(const fs::path& root,std::string_view path)
     return readBytes(root,path,Format::slot);
 }
 
+std::optional<std::string> readTint(const fs::path& root,std::string_view path)
+{
+    return readBytes(root,path,Format::exportedTint);
+}
+
 bool saveSlot(const fs::path& root,std::string_view path,std::string_view bytes,std::string_view tintPath,
     std::string_view dds,std::string_view headPath,std::string_view nif)
 try {
@@ -544,7 +549,7 @@ std::optional<FaceInstall> prepareFace(const fs::path& root,const FaceId& id,std
 try {
     if (!build || !validComponent(name) || !validId(id)) return {};
     auto nif = readBytes(root,"Meshes/CharGen/Exported/"+std::string(name)+".nif",Format::exportedHead);
-    auto dds = readBytes(root,"Textures/CharGen/Exported/"+std::string(name)+".dds",Format::exportedTint);
+    auto dds = readTint(root,"Textures/CharGen/Exported/"+std::string(name)+".dds");
     if (!nif || !dds) return {};
     auto path = target(id,Format::faceTint).substr(5); // relative to Data
     std::ranges::replace(path,'/','\\');

@@ -49,7 +49,7 @@ def menu_files(report, root, compare):
     if core:
         report.notes.append(
             f"OpenRaceMenu editor incomplete on disk. Missing {len(core)}/11 loose menu resources. "
-            "Enable the interface included with 1.3 or the matching 1.0.1 UI for older builds, let it win interface "
+            "Enable the interface included with 1.3 and later or the matching 1.0.1 UI for older builds, let it win interface "
             "conflicts, keep the three backend DLLs, deploy and restart Skyrim. "
             "Translations or a loaded DLL alone cannot display the editor.")
         if not compare:

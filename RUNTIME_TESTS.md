@@ -1,10 +1,62 @@
 # Runtime tests
 
-## 1.3 combined installer
+## Project Legacy
+
+Use the combined **1.3.1 installer** in a separate profile with
+Project Legacy and its own requirements installed. Keep the original 1.3
+installer for rollback. The two supplied ESPs have no RaceMenu master and
+their scripts do not require the filename bridge. Select any optional bridge
+or masters according to the other mods in the profile. Keep the supplied
+OBody exclusion file. The Mood Pack and ReLight are optional.
+
+1. Use a disposable save and an unused station slot. Start with a distinctive
+   hairstyle, visible face paint, a partially transparent tattoo, a sculpt
+   edit and a body slider. Bind the character. Confirm the vessel is visible
+   in the expected race and the player is unchanged.
+2. Check the backend log for a successful CharGen save and apply with flags
+   15. Check ProjectLegacy.log for export or staging errors. The normal
+   export writes matching `PL_SlotN.jslot` and `PL_SlotN.dds` files below
+   `Data/SKSE/Plugins/CharGen/Exported` and `Data/Textures/CharGen/Exported`.
+   Project Legacy stages the character under its own disk name. With a staged
+   head NIF the client uses LoadExternalCharacterEx instead.
+3. Change the face paint color and update the same character without restarting.
+   Check the new tint, tattoo opacity, hair, head shape and body. Switch
+   between two characters, leave the cell, return and reload the test save.
+   Repeat with another race and sex. A repeated "CharGen race not ready"
+   warning without a later successful apply needs both logs.
+4. For the optional December 24 ReLight pack, install the lamp override after
+   the Mood Pack so it wins the file conflict. With the shelter bedroom
+   upgrade active, check the wizard lamp for warm amber light. Disable just
+   the override to return to the original configuration.
+
+### Reproducing the offline checks
+
+Supply locally extracted files from the December 24 archives. Run from the
+source root after building a plugin. Use a fresh output ZIP path.
+
+```powershell
+python -B tools/check_project_legacy.py build/plugin/scripts "path/to/Project Legacy/Scripts"
+python -B tools/project_legacy_lamp.py "path/to/Project Legacy/Project Legacy.esp" "path/to/wizardlamp.json" "build/Project-Legacy-ReLight-Lamp-Fix.zip"
+```
+
+The probe checks resolved calls in all 48 scripts. The bounded Papyrus host
+exercises four export choices, sixteen load and overlay cases and three
+staging sequences including retry exhaustion. It uses simulated game,
+JContainers and native services. The Characters test checks the file handoff,
+load flags, alpha preservation and race transitions. The Graphics test
+uploads two DDS images and verifies independent readback with Direct3D WARP.
+
+The lamp generator accepts only the original ESP and JSON. In that ESP the
+pack's `baseID` points to the placed reference `0x1DD167`. Its `NAME` points
+to the static `aaBennyStaticWizardLamp` at `0x1D8064`. The override changes
+only this ID in `SKSE/Plugins/Relight/Configs/ProjectLegacy/wizardlamp.json`.
+Neither third-party archive is included in the installer or source tree.
+
+## 1.3.1 combined installer
 
 On a clean test profile disable earlier interface and backend packages. Install
-`OpenRaceMenuBackend-UI-1.3-public-preview-fomod.zip` and select the matching
-runtime. Confirm the backend and bridge report 1.3.0 and OpenRaceMenu reports
+`OpenRaceMenuBackend-UI-1.3.1-public-preview-fomod.zip` and select the matching
+runtime. Confirm the backend and bridge report 1.3.1 and OpenRaceMenu reports
 1.0.1. For Skyrim VR follow the [isolated headset checklist](VR.md). For the
 bundled frontend on each runtime, open a body slot's texture list and
 check entries from multiple packs. Preview a multichannel tattoo, cancel it

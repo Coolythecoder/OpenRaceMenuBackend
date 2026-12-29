@@ -21,29 +21,39 @@ constexpr std::int32_t faceRemovalResult(bool hasBase,std::int32_t removed)
     return removed>=0 && removed<=3 ? removed : 0;
 }
 
-// Race selection can rebuild head parts and tint arrays. If validation of
-// the rebuilt actor fails, switch back only while we still own the change.
-// The caller returns null for a retired actor or a different game session.
+// A staged NPC may be running a different race from its template. Both
+// must be ready before the face can be applied to the rebuilt actor.
+template<class Race>
+struct ActorRaces {
+    Race* base{};
+    Race* active{};
+    bool matches(Race* race) const {return race && base==race && active==race;}
+    bool operator==(const ActorRaces&) const=default;
+};
+
+// Return an empty pair for a retired actor or a different game session.
 template<class Race,class Current,class Switch>
 class RaceSelection {
-    Race* original_;
+    ActorRaces<Race> original_;
     Race* target_;
     Current current_;
     Switch change_;
     bool pending_{};
 public:
-    RaceSelection(Race* original,Race* target,Current current,Switch change)
+    RaceSelection(ActorRaces<Race> original,Race* target,Current current,Switch change)
         :original_(original),target_(target),current_(std::move(current)),change_(std::move(change)) {}
     RaceSelection(const RaceSelection&)=delete;
     RaceSelection& operator=(const RaceSelection&)=delete;
 
     bool activate()
     {
-        if (!original_ || !target_ || current_()!=original_) return false;
-        if (original_==target_) return true;
-        pending_=true;
+        if (!original_.base || !original_.active || !target_ || current_()!=original_) return false;
+        if (original_.matches(target_)) return true;
+        // SwitchRace can restore a single race. Never write a transient
+        // runtime-only staging race back to an unrelated base on rollback.
+        pending_=original_.base==original_.active;
         change_(target_);
-        return current_()==target_;
+        return current_().matches(target_);
     }
 
     // Further engine edits are not reversible by a race change.
@@ -52,7 +62,7 @@ public:
     {
         if (!pending_) return;
         try {
-            if (current_()==target_) change_(original_);
+            if (current_().matches(target_)) change_(original_.base);
         } catch (...) {
             // Preserve the original import failure during unwinding.
         }

@@ -620,17 +620,18 @@ bool replace(Shape& shape, RE::BSShaderProperty& property, const Properties& pro
         }
     }
     if (!setTexturePaths(*light,material,props)) return false;
+    // Resolve the staged file before publishing the replacement. A failed
+    // allocation must not leave an untracked shader on the live shape.
+    TexturePtr tint;
+    if (light->material && light->material->GetFeature()==Feature::kFaceGen) {
+        if (const auto* prop=get(props,9,6))
+            if (const auto* path=std::get_if<std::string>(&prop->data)) tint=faceTintTexture(*path);
+    }
     if (alpha) shape.GetGeometryRuntimeData().alphaProperty=std::move(alpha);
     shape.GetGeometryRuntimeData().shaderProperty = light;
     setup(shape);
-    if (light->material && light->material->GetFeature() == Feature::kFaceGen) {
-        if (const auto* prop = get(props,9,6)) {
-            if (const auto* path = std::get_if<std::string>(&prop->data)) {
-                if (auto tex = sourceTexture(*path)) {
-                    static_cast<RE::BSLightingShaderMaterialFacegen*>(light->material)->tintTexture = std::move(tex);
-                }
-            }
-        }
+    if (tint && light->material && light->material->GetFeature()==Feature::kFaceGen) {
+        static_cast<RE::BSLightingShaderMaterialFacegen*>(light->material)->tintTexture=std::move(tint);
     }
     return true;
 }

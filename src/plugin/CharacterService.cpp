@@ -6,6 +6,7 @@
 #include "HeadCapture.h"
 #include "Presets.h"
 #include "Resources.h"
+#include "Visuals.h"
 #include "orm/Characters.h"
 #include "orm/HeadFiles.h"
 #include "orm/PresetFiles.h"
@@ -98,8 +99,18 @@ try {
     std::string nif,dds;
     if (!file.tint.empty() || !headFile.empty()) {
         HeadCapture head;
-        if (headFile.empty() ? !head.captureTint(actor) : !head.capture(actor)) return false;
-        if (!file.tint.empty()) dds = head.faceDDS();
+        if (headFile.empty() ? !head.captureTint(actor) : !head.capture(actor)) {
+            SKSE::log::warn("CharGen {} unavailable for {:08X} while saving {}",
+                headFile.empty() ? "rendered face tint" : "head mesh",actor.GetFormID(),file.slot);
+            return false;
+        }
+        if (!file.tint.empty()) {
+            dds = head.faceDDS();
+            if (!graphics::validTint(dds)) {
+                SKSE::log::warn("CharGen rejected unreadable face tint for {}",file.slot);
+                return false;
+            }
+        }
         if (!headFile.empty()) nif = head.encodeNif(file.tint);
         if (!head.current(actor)) return false;
     }
@@ -197,7 +208,10 @@ try {
         if (!install) return false;
         look.faceTextures[6] = install->tintPath;
     } else if (!file.tint.empty() && !player) {
-        auto bytes = resource(file.tint,128*1024*1024);
+        // Staging mods can create or replace the pair after the game's
+        // resource index was built. Prefer the same loose root as the slot.
+        auto bytes = files::readTint(gameRoot(),file.tint);
+        if (!bytes) bytes = resource(file.tint,128*1024*1024);
         if (bytes && graphics::validTint(*bytes)) {
             auto path = file.tint;
             std::ranges::replace(path,'/','\\');
@@ -209,11 +223,18 @@ try {
     const auto staged=characters::prepare(std::move(look),
         player ? characters::Destination::player : characters::Destination::npc);
     checkAssignment(actor,staged);
+    using Races=characters::ActorRaces<RE::TESRace>;
+    const auto races=[&]() -> Races {
+        return {npc->race,!player && options.race ? actor.GetRace() : npc->race};
+    };
+    const auto original=races();
+    if (!original.active || original.active->IsDeleted()) return false;
+    const bool switching=!original.matches(race);
     // Switching can replace faceData. Reserve possible NPC storage now,
     // before publishing files, without attaching a blank face on failure.
     const bool needsFace=!preset->morphs.empty() || !preset->presets.empty();
     std::unique_ptr<NPC::FaceData,decltype(&RE::free)> spare(nullptr,&RE::free);
-    if (!player && needsFace && (!npc->faceData || npc->race!=race)) {
+    if (!player && needsFace && (!npc->faceData || switching)) {
         spare.reset(RE::calloc<NPC::FaceData>(1));
         if (!spare) return false;
         std::ranges::fill(spare->parts,NPC::FaceData::kDefault);
@@ -227,24 +248,32 @@ try {
             (!player || RE::PlayerCharacter::GetSingleton()==&actor);
     };
     const auto ready=[&] {
-        return sameActor() && npc->race==race && !race->IsDeleted() &&
+        return sameActor() && races().matches(race) && !race->IsDeleted() &&
             (!forms.hair || !forms.hair->IsDeleted()) && (!forms.texture || !forms.texture->IsDeleted()) &&
             (!needsFace || npc->faceData || spare);
     };
-    auto* originalRace=npc->race;
-    characters::RaceSelection selection(originalRace,race,
-        [&]() -> RE::TESRace* {return sameActor() ? npc->race : nullptr;},
+    characters::RaceSelection selection(original,race,
+        [&] {return sameActor() ? races() : Races{};},
         [&](RE::TESRace* selected) {
             if (!selected->IsDeleted()) actor.SwitchRace(selected,player);
         });
     const auto activate=[&] {
         if (!sameActor() || race->IsDeleted()) return false;
         if (player) entry::cancel();
-        return selection.activate() && ready();
+        if (!selection.activate()) {
+            if (sameActor()) {
+                const auto current=races();
+                SKSE::log::warn("CharGen race not ready for {:08X}: base {:08X}, active {:08X}, requested {:08X}",
+                    key.id,current.base ? current.base->GetFormID() : 0,
+                    current.active ? current.active->GetFormID() : 0,race->GetFormID());
+            }
+            return false;
+        }
+        return ready();
     };
     const auto commit=[&] {
         if (!ready()) return false;
-        if (originalRace!=race) checkAssignment(actor,staged);
+        if (switching) checkAssignment(actor,staged);
         const auto originalFace=npc->faceData ? std::optional{*npc->faceData} : std::nullopt;
         const auto beforeWrite=[&] {
             if (!ready()) throw std::runtime_error("Character changed during face preparation");
@@ -262,7 +291,7 @@ try {
         if (!ready()) return false;
         // Only this actor receives the exact RGB, never its shared palette.
         assign(actor,staged);
-        if (!sameActor() || npc->race!=race) return false;
+        if (!sameActor() || !races().matches(race)) return false;
         if (options.source==ApplySource::external) forget(key.id);
         else remember(options.source,key,*npc,before,staged.look,originalFace);
         return true;
@@ -274,6 +303,8 @@ try {
             file.slot,key.id,install.has_value());
         return false;
     }
+    if (!player && !file.tint.empty() && staged.look.faceTextures.contains(6))
+        visuals::invalidateFaceTint(key.id);
     actor.DoReset3D(true);
     if (player) {
         auto* current = RE::PlayerCharacter::GetSingleton();

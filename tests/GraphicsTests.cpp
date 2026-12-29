@@ -57,6 +57,18 @@ int main(int argc,char** argv)
     previous[3]=static_cast<ID3D11ShaderResourceView*>(result.view);
     const auto first=captureDDS(previous[0].Get()),second=captureDDS(previous[1].Get());
     if (first.empty() || second.empty() || first==second) return 50;
+    {
+        auto oldTint=uploadTint(device.Get(),first);
+        auto newTint=uploadTint(device.Get(),second);
+        if (!oldTint || !newTint || oldTint.image==newTint.image || captureDDS(newTint.view)!=second ||
+            captureDDS(oldTint.view)!=first || uploadTint(nullptr,first) ||
+            uploadTint(device.Get(),std::string_view(first).substr(0,first.size()-1))) return 53;
+        const std::array square{0xff112233u,0xff224466u,0x80336699u,0x00ffffffu};
+        auto face=upload(device.Get(),2,2,square);
+        auto staged=uploadTint(device.Get(),captureDDS(face.view));
+        if (!staged || staged.width!=2 || staged.height!=2 || staged.slices!=1 ||
+            !std::ranges::equal(pixels(staged),square)) return 54;
+    }
     for (int pass=0;pass<128;++pass) {
         std::array<Image,9> next{};
         unsigned paints{};
