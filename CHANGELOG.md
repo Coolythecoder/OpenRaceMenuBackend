@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5
+
+- **Blend a preset.** Choose 1–99% strength for native face sliders, body weight, keyed body morphs and compatible Sculpt offsets. A 50% nose blend moves the selected values halfway from the current character toward the preset. At 100%, the usual eleven groups and cosmetic repair are available.
+- **Compare before and after.** Store two appearances as A and B and recall either one. Undo restores the previous look. The working slots clear on closing the editor or changing race or sex. Named looks stay on disk.
+- **Edit Sculpt layers.** Work on up to eight layers over the starting head. Hide a layer, change its opacity or remove it. The visible result is baked into normal Sculpt offsets when you leave Sculpt. Save a project before leaving Sculpt to keep the editable layers.
+- **Save Sculpt projects.** Keep hidden layers, opacity, the active layer, masks and editable part visibility and locks. Reopen a named project on a compatible head to keep editing. Loading replaces the current Sculpt edits and resets stroke undo.
+- **Reuse A/B looks.** Save the appearance stored in either slot. Choose a saved look and load it into A or B, then use Show to apply it. This keeps loading separate from applying.
+- Both libraries filter by race and sex. Overwriting an existing file requires confirmation. Projects and looks use separate files, preserving the existing preset and co-save formats.
+- The browser prepares only the preset you request. Moving through filenames no longer requests neighboring 3D previews. Closing the browser releases preview caches once pending work finishes.
+- Head-part thumbnails load for the current page. First visits may take longer. Keep your existing cache.
+- Large preview textures without a suitable mip level decode in strips. Original presets, textures, saved projects, co-saves, the public SDK and optional masters are unchanged.
+- The 1.5 installer includes the matching interface, backend and bridge 1.5.0, and companion 1.0.1. [Editor checks](RUNTIME_TESTS.md#15-editor-tools), [saved projects and looks](RUNTIME_TESTS.md#15-saved-projects-and-looks) and [preview memory](RUNTIME_TESTS.md#15-preview-memory).
+
 ## 1.4
 
 - Generate standalone thumbnails for player choices. NPC-only parts can still provide context, and attached meshes stay with their parent. Custom sliders above Skyrim's seven standard categories keep their thumbnails. Missing geometry on a player choice still reports a failure.

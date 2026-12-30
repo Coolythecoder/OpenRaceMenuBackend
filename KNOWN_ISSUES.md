@@ -1,5 +1,23 @@
 # Known issues
 
+## 1.5 preview memory
+
+A player with 16 GB RAM and about 100 presets reported heavy disk use and a crash. The report lacked logs and a precise trigger. Offline tests cover preview work and texture memory. The [in-game comparison](RUNTIME_TESTS.md#15-preview-memory) is outstanding. First visits can show placeholders. Exceptionally large thumbnail inputs (over 24 MiB per mesh, 96 MiB per texture or 128 MiB in total per scene) may show a plain material or no thumbnail. These limits apply to the head-part thumbnails only.
+
+## 1.5 saved projects and looks
+
+- [In-game verification](RUNTIME_TESTS.md#15-saved-projects-and-looks) is pending. Save a project explicitly before returning to Sliders. Ordinary saves, saved looks and presets contain the visible composite. They cannot recover layers that were never saved as a project.
+- Project files are limited to 64 MiB. They require matching editable head parts, topology and underlying face shape. A shape change from another mod, head replacement or slider change can prevent a project from opening. Try applying the matching saved look first.
+- Looks are limited to 32 MiB. The working slots reset when you leave the editor or switch race or sex. Saved files remain available on disk. Files belong to a race and sex, so characters in a shared profile may see each other's files. Names must be unique within each folder, including across races.
+- Loading a project replaces the current Sculpt work after confirmation and clears stroke history. Back up your projects and looks separately from your game saves. An older release can still use the visible result in the save.
+
+## 1.5 editor tools
+
+- The [desktop smoke test](RUNTIME_TESTS.md#15-desktop-smoke-test) passed. [Individual 1.5 editor checks](RUNTIME_TESTS.md#15-editor-tools) remain pending. The new controls use English. The separate preset model remains unavailable on 1.5.97 and VR.
+- Partial strength applies to numeric native face sliders, weight, body keys and matching Sculpt offsets. It excludes custom sliders and discrete choices. A missing body owner or unverified Sculpt vertex count can block a blend. Review again if the character or preset changed.
+- A/B slots contain appearance captures from the current editor, including body morphs. Recalling a slot can replace changes made by another mod since capture. Each slot may retain one additional snapshot of up to 32 MiB beyond the history budget.
+- Layers belong to the open Sculpt view. Layer changes clear stroke undo. Editing requires a visible layer at full opacity. Only the visible composite survives leaving Sculpt. Use a separate preset to keep an alternative result.
+
 ## 1.4 editor tools
 
 - The [modern desktop smoke test](RUNTIME_TESTS.md#14-editor-tools) passed. The new editor tools still need individual live checks. New menu labels use English. The separate 3D model remains unavailable on 1.5.97 and VR.

@@ -34,7 +34,10 @@ FRONTEND = ("Interface/racesex_menu.swf", "Interface/openrm/openrm.ini") + tuple
 # SHA256 of the ten concatenated binary SHA256 digests in lower-case path order.
 MOVIES_101 = "36873a0e7f75d669c462ba025cdfbc8da3968667f889ecb874ff1320a3c2d5be"
 MOVIES_13 = "a6af08b180d48cfccd972e226ab384e31735fe3b3330e6e467fb015df3dd219e"
-MOVIES_BACKEND = "cf06b6d64313a059d4f296d6ffc9d35b418c55cdaab34544719c68c31013024b"
+MOVIES_14 = "cf06b6d64313a059d4f296d6ffc9d35b418c55cdaab34544719c68c31013024b"
+MOVIES_15 = "024f0de87f502ff0f08bcf9142eb3d12d379c6b352ef44c23cc2e08c707fd536"
+MOVIES_BACKEND = "9f9dc90fc7f5c992cc08d91f6ef1967e95916c3e3e152ba7812ea239656305ed"
+MOVIES_16 = "2cf72d8dfd50ea04d7fe30fd3a28ab390d65ac808c332bced0b46b51b49ff82b"
 MOVIE_LIMIT = 16 * 1024 * 1024
 
 
@@ -73,7 +76,7 @@ def menu_files(report, root, compare):
             movies.update(digest(stream))
     if movies.hexdigest() == MOVIES_101:
         report.notes.append("All ten loose OpenRaceMenu 1.0.1 SWFs match. Settings and translations are present.")
-    elif movies.hexdigest() in (MOVIES_13, MOVIES_BACKEND):
+    elif movies.hexdigest() in (MOVIES_13, MOVIES_14, MOVIES_15, MOVIES_16, MOVIES_BACKEND):
         report.notes.append("All ten OpenRaceMenu backend UI files match, including the catalog picker.")
     else:
         report.notes.append("Loose interface files are present. The SWFs differ from OpenRaceMenu 1.0.1. "
@@ -638,7 +641,7 @@ def check_frontend(report, root, package, prefix=""):
             hashes[key] = digest(reference)
         if key.endswith(".swf"):
             movies.update(hashes[key])
-    trusted = movies.hexdigest() in (MOVIES_101, MOVIES_13, MOVIES_BACKEND)
+    trusted = movies.hexdigest() in (MOVIES_101, MOVIES_13, MOVIES_14, MOVIES_15, MOVIES_16, MOVIES_BACKEND)
     matched = translations = 0
     for key, entry in sorted(entries.items()):
         movie = key.endswith(".swf")

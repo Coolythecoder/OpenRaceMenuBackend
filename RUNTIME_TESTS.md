@@ -1,5 +1,80 @@
 # Runtime tests
 
+## 1.5 desktop smoke test
+
+**Passed on 30 December 2026.** The tester confirmed the optimized 1.5 build worked in game on Skyrim 1.7.104 with SKSE 2.3.1. Both local 1.5 builds share a version number. All three deployed DLLs and 21 interface files matched the optimized modern desktop ZIP byte for byte. The ZIP's SHA-256 is `77b5d729ca1916802df8c789e3281c995161426f4dcb0c134fd8cc1c98af59fe`.
+
+- SKSE loaded the backend and standard bridge 1.5.0 and the companion 1.0.1. The companion reported 1,532 catalog images with source reads deferred until the first visible page.
+- The editor opened at 16:28:33, registered 28 Sculpt functions and closed at 16:35:42. The backend logged two saves, each with 304 keyed body values and one appearance record.
+- This session covers editor startup, exit and writing appearance data. Reload, individual tool behavior, the [16 GB memory comparison](#15-preview-memory), Skyrim 1.5.97 and VR still need separate verification.
+
+## 1.5 preview memory
+
+Use an isolated profile and the same save, mod list, hardware and camera for both versions. Keep the previous package for rollback. Never run both sets of files together.
+
+1. On a 16 GB PC with at least 100 presets, record Skyrim's private bytes, working set, read and write bytes, available memory and hard faults. Sample from launch through a minute of idle gameplay. Record the Windows disk activity by process, including any paging. Separate the first visit from repeat visits.
+2. In 1.5 check the companion log for "Head-part thumbnails on demand". Before browsing parts, expect no head-part image pass. Visit hair and brows, scroll quickly, switch category, then revisit an earlier page. Visible choices should load, and the image worker should stop reading files when idle. Verify both cached and new parts. Keep the old cache intact.
+3. Scroll through 100 names without hovering or selecting. No neighboring actor previews should be prepared. Request a preset, cancel during preparation, select another and close. Repeat ten times. Check for increasing private bytes after idle, stale images and accumulating temporary DDS files. Confirm one explicit preview and Apply on modern desktop. On 1.5.97 and VR verify Apply with the separate model disabled.
+4. Browse high-resolution paint and hair textures, including ones without mipmaps. Compare thumbnails and tint colors. Recheck saved looks, Sculpt projects and reload on a disposable save.
+5. If a crash occurs, record the exact last action, game and package versions, timestamps, logs, crash report and memory trace. A busy SSD alone cannot identify the component responsible.
+
+## 1.5 saved projects and looks
+
+**Live checks pending.** Use a separate test profile with the entire 1.5
+package. Keep your earlier installer and original save pair for rollback. Confirm
+the backend and bridge report 1.5.0 and the companion reports 1.0.1. Repeat
+on modern desktop, SE 1.5.97 and experimental VR where available.
+
+1. **Create a project.** In Sculpt paint two distinct layers, hide the first,
+   fade the second to 50% and add a mask. In Head parts choose History and
+   layers → Sculpt layers → Save project as... and name it Test 16. Cancel
+   an overwrite. Verify that saving leaves the current stack and undo intact.
+2. **Save a look.** Return to Sliders, open History → Compare A / B, store
+   A and choose Save A as... Change the face, store B and save B under a
+   different name. Recall A. Save to a fresh game slot and restart Skyrim.
+3. **Reuse the slots.** Reopen the editor and load the second look into
+   B from Saved looks. Confirm nothing changes until Show B. Apply it,
+   check sliders, body and tints, and undo. Reload the first look into A,
+   apply it and wait for the sliders to refresh.
+4. **Resume editing.** In Sculpt layers choose Open project. Cancel once,
+   then load Test 16. Check there is no doubled displacement. Verify masks,
+   visibility and opacity. Show the hidden layer and bring it to 100%,
+   then edit it. Save the project under a new name and reopen both files.
+5. **Compatibility.** Try a different head mesh. Confirm an incompatible
+   project fails without changing the current head. Change race or sex
+   and verify the previous files disappear from the lists. Switch back
+   and confirm the files are still present. Check controller navigation,
+   naming, overwrite prompts and Back.
+
+## 1.5 editor tools
+
+**Live checks pending.** Use a separate profile, keep the previous 1.4 package
+and save pair, and install the whole 1.5 ZIP. Check the backend and bridge
+report 1.5.0 and the companion reports 1.0.1. Repeat on modern Skyrim, SE
+1.5.97 and experimental VR where available. The last two runtimes can apply
+a preset without the separate browser model.
+
+1. **Compare.** In Sliders open History → Compare A / B and store A. Change face and body
+   values and a tint. Store B, recall A and B in turn and check the face,
+   slider numbers, body and tints after each refresh. Undo and redo. Confirm
+   that changing race or sex and reopening the editor each clear the slots.
+2. **Blend.** Store A and select a preset with a different nose. Choose only
+   Nose and 50% strength. Cancel once, then review and apply. Check the native
+   sliders moved halfway and the other features stayed put. Recall A and try
+   100%. Check normal part loading and repair are available again. Repeat
+   with body morphs and a compatible Sculpt preset. Verify unrelated OBody
+   keys and tattoos remain. Try an incompatible mesh and check the warning.
+3. **Layers.** In Sculpt make a mirrored stroke. Open Head parts → History and layers → Sculpt layers,
+   add a second layer and make a distinct stroke. Hide the second layer,
+   show it at 50%, then return to 100%. Check the first stroke is unchanged,
+   including at overlapping vertices. Try undo and redo within one layer.
+   Check hidden or faded layers cannot be painted. Cancel removal once,
+   then remove a scratch layer. Leave Sculpt with one layer hidden.
+4. **Persistence.** Save a new preset and a new game save. Reload and compare
+   the head in third person before and after opening the editor. Only visible
+   edits at their final strengths should remain. A fresh Sculpt session starts
+   with the saved shape as its base. Check clean exit and restart.
+
 ## 1.4 editor tools
 
 **Modern desktop smoke test passed on 30 December 2026.** The tester confirmed

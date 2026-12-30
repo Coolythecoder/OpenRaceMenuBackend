@@ -4,8 +4,8 @@ if(NOT FETCHCONTENT_SOURCE_DIR_OPENRM_FRONTEND AND EXISTS "${PROJECT_SOURCE_DIR}
     set(FETCHCONTENT_SOURCE_DIR_OPENRM_FRONTEND "${PROJECT_SOURCE_DIR}/frontend")
 endif()
 FetchContent_Declare(openrm_frontend
-    URL https://codeload.github.com/Coolythecoder/open-racemenu/zip/1075b6eefdc7935f858709f5e66f2b4348f4995d
-    URL_HASH SHA256=88c277aec13c32847b29e84d26b72361d7c54216c790105e4348aafd1e16f4e1
+    URL https://codeload.github.com/Coolythecoder/open-racemenu/zip/1b59c579f66c9f7f7230f86aa662f1ee084f3afa
+    URL_HASH SHA256=c36c938a46f45d87ca2612b063acb6ffd9effc283ece5f5e74786c59e1487048
     SOURCE_SUBDIR native-sources-only)
 FetchContent_Declare(nifly
     URL https://codeload.github.com/ousnius/nifly/zip/cca0a770094bb962fb28ea1fec5ea903e68fda8e
@@ -37,6 +37,20 @@ if(BUILD_TESTING)
     target_link_libraries(ThumbnailCatalogTests PRIVATE preview_scene)
     target_compile_options(ThumbnailCatalogTests PRIVATE /bigobj /utf-8 /Zc:preprocessor)
     add_test(NAME ThumbnailCatalog COMMAND ThumbnailCatalogTests)
+    # Performance fixtures ship with the matching frontend. Keep the older
+    # pinned tree usable for source compatibility checks.
+    if(EXISTS "${native}/previews/include/PreviewDDS.h")
+        foreach(name StartupDemand PartTextureMemory)
+            add_executable(${name}Tests "${native}/previews/tests/${name}Tests.cpp")
+            target_link_libraries(${name}Tests PRIVATE preview_scene)
+            target_compile_options(${name}Tests PRIVATE /bigobj /utf-8 /Zc:preprocessor)
+            add_test(NAME ${name} COMMAND ${name}Tests)
+        endforeach()
+        add_executable(PresetMemoryTests "${openrm_frontend_SOURCE_DIR}/tests/preset-memory.cpp")
+        target_compile_features(PresetMemoryTests PRIVATE cxx_std_23)
+        add_test(NAME PresetMemory COMMAND PresetMemoryTests)
+        set_tests_properties(StartupDemand PartTextureMemory PresetMemory PROPERTIES TIMEOUT 90)
+    endif()
 endif()
 # Older pinned companions also schedule NPC records and attachments for their
 # own pictures. Backport the fork's player-only selection until the pin advances.
@@ -94,6 +108,14 @@ endif()
 if(BUILD_TESTING)
     find_program(ORM_NODE_EXECUTABLE NAMES node nodejs)
     if(ORM_NODE_EXECUTABLE)
+        if(EXISTS "${openrm_frontend_SOURCE_DIR}/tests/editor-tools.js")
+            add_test(NAME EditorToolsUI COMMAND "${ORM_NODE_EXECUTABLE}"
+                "${openrm_frontend_SOURCE_DIR}/tests/editor-tools.js")
+        endif()
+        if(EXISTS "${openrm_frontend_SOURCE_DIR}/tests/preset-browsing.js")
+            add_test(NAME PresetBrowsing COMMAND "${ORM_NODE_EXECUTABLE}"
+                "${openrm_frontend_SOURCE_DIR}/tests/preset-browsing.js")
+        endif()
         add_executable(CameraInteropTests tests/CameraInteropTests.cpp)
         target_link_libraries(CameraInteropTests PRIVATE orm_core nlohmann_json::nlohmann_json)
         orm_warnings(CameraInteropTests)

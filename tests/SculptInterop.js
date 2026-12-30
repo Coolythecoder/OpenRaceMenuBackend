@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
-const {extract, source} = require('./FrontendSource');
+const {extract, source, layerController} = require('./FrontendSource');
 const sculpt = source('Sculpt.as', '44380b6870e74d034bc5648f10e0d115a4cf16681212c73eb9b49336960d853f');
 const mesh = source('../../MeshEditor/openrm/MeshEditor.as',
     'eeb77492b589bc5fb2ec09f88c8daf76e7b17bb7b9560314db21a42903898713');
@@ -28,6 +28,9 @@ const {Sculpt, actions} = vm.runInNewContext(body, {
     Key: {isDown: key => keys.has(key)}, MovieClipLoader: Loader, Selection: {setFocus() {}},
     setInterval() {return 1;}, clearInterval() {}
 }, {timeout: 1000});
+const layerMethods = layerController && vm.runInNewContext(
+    ['available','call','beginLayers','canSculpt','changed'].map(n => extract(layerController, n)).join('\n') +
+    '\n({available,call,beginLayers,canSculpt,changed})');
 const scenarios = [];
 function scenario(label, operate, expected = 'clean', tool = 2) {
     let calls = [];
@@ -35,7 +38,13 @@ function scenario(label, operate, expected = 'clean', tool = 2) {
     const bridge = {
         chargen: {bEnableSculpting: true},
         textInput() {},
+        available(name) { return name === 'EditorAction' && !!layerMethods; },
         nativeCall(name,args) {
+            if (name === 'EditorAction') {
+                assert.equal(args[0], 'status');
+                args[1].layersSupported = true;
+                return false;
+            }
             calls.push([name,...args]);
             if (name === 'CreateMorphEditor') return {width:1024,height:1024};
             if (name === 'GetBrushes') return [0,1,2,3,4,5].map(type => ({type}));
@@ -54,6 +63,10 @@ function scenario(label, operate, expected = 'clean', tool = 2) {
         }
     };
     const menu = {bridge, ui: {meshEditorHost: {content: {}}}, status() {}, bottomHints() {}};
+    if (layerMethods) {
+        menu.presets = {};
+        menu.editorTools = {...layerMethods, bridge, menu, dirty:false, schedule() {}};
+    }
     const api = new Sculpt(menu);
     api.render = () => {};
     keys.clear();
@@ -66,12 +79,28 @@ function scenario(label, operate, expected = 'clean', tool = 2) {
     }
     operate(api,enter(),enter,(x,y) => {cursor = {x,y};},menu);
     api.leave();
+    if (layerMethods) {
+        assert.equal(api.layersEnabled, false);
+        assert.equal(menu.editorTools.layerData, undefined);
+        if (expected === 'history') assert(menu.editorTools.dirty);
+        if (expected === 'clean') assert(!menu.editorTools.dirty);
+    }
     assert.equal(calls.filter(row => row[0] === 'CreateMorphEditor').length, 1);
     assert.equal(calls.filter(row => row[0] === 'ReleaseMorphEditor').length, 1);
     if (expected === 'clean') assert(!calls.some(row => row[0].includes('PaintMesh')), label);
     scenarios.push({label,calls,expected});
 }
 scenario('idle', () => {});
+if (layerMethods) {
+    for (const layer of [{visible:false,opacity:100},{visible:true,opacity:50}]) {
+        scenario(layer.visible ? 'faded layer' : 'hidden layer', (s,v,enter,move,menu) => {
+            assert.equal(s.layersEnabled, true);
+            menu.editorTools.layerData = {active:0,layers:[layer]};
+            v.press(); move(522,526); v.move(); v.release();
+            s.controller('gamepad_A','keyDown'); s.controller('gamepad_A','keyUp');
+        });
+    }
+}
 scenario('hover only', (s,v,enter,move) => {
     for (let i=0;i<200;i++) {move(480+i%64,512);v.move();}
     v.release();
@@ -126,7 +155,7 @@ scenario('stroke still held when switching to Camera', (s,v,enter)=>{
     s.undo();assert.equal(s.historyIndex,-1);
 },'history');
 const args = process.argv.slice(4);
-const input = {scenarios};
+const input = {scenarios, layers: !!layerMethods};
 if (args.length===1 && args[0]!=='--cosave') input.look=JSON.parse(fs.readFileSync(0,'utf8'));
 const run=spawnSync(process.argv[3],args,{input:JSON.stringify(input), encoding:'utf8',windowsHide:true});
 if (run.error) throw run.error;

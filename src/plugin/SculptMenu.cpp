@@ -1,5 +1,6 @@
 #include "GameQueue.h"
 #include "SculptMenu.h"
+#include "EditorDocuments.h"
 #include "EditorEntry.h"
 #include "Configuration.h"
 #include "HeadCapture.h"
@@ -12,8 +13,10 @@
 #include <ExternalTexture.h>
 #include <TextureRegistration.h>
 
+#include <atomic>
 #include <cmath>
 #include <limits>
+#include <memory>
 
 namespace orm::plugin {
 namespace {
@@ -56,6 +59,8 @@ Point pointer(const Params& p)
 }
 
 struct Display {
+    editor::library::Confirmation projectPrompt;
+    std::uintptr_t movie{};
     HeadCapture head;
     graphics::SculptView view;
     graphics::Texture output;
@@ -143,6 +148,10 @@ struct Display {
     }
 };
 
+// EditorAction is bound separately from the Sculpt handlers. Do not keep
+// a previous menu, its renderer or its movie alive for layer requests.
+std::atomic<std::weak_ptr<Display>> currentDisplay;
+
 class Session {
 public:
     void create(Params& p,RE::RaceSexMenu&)
@@ -158,6 +167,8 @@ public:
                 return;
             }
             display_ = std::move(d);
+            display_->movie=reinterpret_cast<std::uintptr_t>(p.movie);
+            currentDisplay.store(std::weak_ptr{display_});
             const auto& meshes = display_->edit().meshes();
             auto editable = std::ranges::count_if(meshes,[](const Mesh& m) {return m.surface.morphable;});
             SKSE::log::info("Sculpt editor opened with {} parts, {} morphable",meshes.size(),editable);
@@ -174,6 +185,8 @@ public:
     void release(Params&,RE::RaceSexMenu&)
     {
         if (display_) {
+            std::weak_ptr previous{display_};
+            currentDisplay.compare_exchange_strong(previous,std::weak_ptr<Display>{});
             auto& e = display_->edit();
             if (e.end(e.gesture())) display_->publish();
             const auto a=e.activity();
@@ -478,6 +491,127 @@ private:
     head::Imported imported_;
 };
 }  // namespace
+
+void sculptLayerAction(Params& p)
+{
+    auto& out=p.args[1];
+    const auto fail=[&](const char* message) {
+        p.retVal->SetBoolean(true);
+        setString(p,out,"error",message);
+        setString(p,out,"message",message);
+    };
+    const auto original=currentDisplay.load();
+    const auto command=field(out,"command");
+    if (!command.IsString() || !command.GetString()) return fail("Choose a Sculpt layer action.");
+    const std::string_view op=command.GetString();
+    const bool saving=op=="saveProject";
+    const bool loading=op=="loadProject";
+    const bool project=loading || saving || op=="listProjects";
+    documents::Choice file;
+    if (saving || loading) file=documents::choice(p,saving);
+    LayerOp action{};
+    Index target{},value{};
+    if (op=="add") action=LayerOp::add;
+    else if (!project && op!="list") {
+        const auto selected=index(field(out,"index"));
+        if (!selected) return fail("Choose an existing Sculpt layer.");
+        target=*selected;
+        if (op=="select") action=LayerOp::select;
+        else if (op=="delete") action=LayerOp::remove;
+        else if (op=="visible") {
+            const auto visible=field(out,"value");
+            if (!visible.IsBool()) return fail("Invalid layer visibility.");
+            action=LayerOp::visible;
+            value=visible.GetBool() ? 1U : 0U;
+        } else if (op=="opacity") {
+            const auto opacity=index(field(out,"value"));
+            if (!opacity || *opacity>100) return fail("Layer opacity must be between 0 and 100.");
+            action=LayerOp::opacity;
+            value=*opacity;
+        } else return fail("Unknown Sculpt layer action.");
+    }
+    // Reading a movie property may run ActionScript. Revalidate the exact
+    // display, movie and captured head after all reads and before mutation.
+    const auto display=original.lock();
+    auto* ui=RE::UI::GetSingleton();
+    auto* actor=RE::PlayerCharacter::GetSingleton();
+    if (!display || currentDisplay.load().lock()!=display || !config().sculpting ||
+        display->movie!=reinterpret_cast<std::uintptr_t>(p.movie) || !ui || !actor ||
+        display->failedPublishes || !display->head.current(*actor))
+        return fail("The head changed. Reopen Sculpt to edit layers.");
+    auto menu=ui->GetMenu<RE::RaceSexMenu>();
+    if (!menu || menu->uiMovie.get()!=p.movie) return fail("Sculpt is no longer open.");
+    auto& editor=display->edit();
+    bool changed=false;
+    if (project) {
+        namespace files=orm::editor::library;
+        constexpr auto kind=files::Kind::sculpt;
+        const auto id=documents::identity(*actor);
+        if (editor.gesture()!=Gesture::none || editor.pending()) return fail("Finish the current stroke first.");
+        const auto current=[&]() {
+            return currentDisplay.load().lock()==display && RE::PlayerCharacter::GetSingleton()==actor &&
+                ui->GetMenu<RE::RaceSexMenu>()==menu && menu->uiMovie.get()==p.movie &&
+                !display->failedPublishes && display->head.current(*actor);
+        };
+        if (op=="listProjects") {
+            const auto names=files::list(gameRoot(),kind,id);
+            if (!current()) return fail("The head changed. Reopen Sculpt.");
+            documents::names(p,names);
+        } else if (saving) {
+            const auto data=editor.saveProject();
+            if (!current()) return fail("The head changed. Reopen Sculpt.");
+            const auto result=files::save(gameRoot(),kind,id,file.name,data,file.overwrite,&display->projectPrompt);
+            out.SetMember("exists",result==files::Save::exists);
+        } else {
+            const auto data=files::load(gameRoot(),kind,id,file.name);
+            if (!current()) return fail("The head changed. Reopen Sculpt.");
+            editor.loadProject(data,[&] {
+                if (!current()) return false;
+                // HeadCapture publishes all changed hosts together. A rejected
+                // comparison leaves the previous layer stack and undo intact.
+                try {return display->head.publish(*actor);}
+                catch (const std::exception& e) {
+                    if (editor.pending()) throw;
+                    // The store already accepted the project before a refresh
+                    // error. Keep the editor in sync with the committed data.
+                    SKSE::log::warn("Project committed but head refresh failed: {}",e.what());
+                    return true;
+                }
+            });
+            changed=true;
+            display->draw();
+        }
+    } else if (op!="list") {
+        if (editor.gesture()!=Gesture::none) return fail("Finish the current stroke first.");
+        if (editor.pending()) return fail("Reopen Sculpt to refresh the current head.");
+        const auto result=editor.modifyLayer(action,target,value);
+        if (result==LayerResult::invalid)
+            return fail("Layer change rejected. Keep 1 to 8 layers and valid vertex positions.");
+        changed=result==LayerResult::changed;
+        if (changed) {
+            if (!display->publish()) return fail("The head changed. Reopen Sculpt to edit layers.");
+            display->draw();
+        }
+    }
+    const auto active=editor.activeLayer();
+    const auto layers=editor.layers();
+    const std::vector<Layer> snapshot(layers.begin(),layers.end());
+    Value rows;
+    p.movie->CreateArray(&rows);
+    for (const auto& layer:snapshot) {
+        Value row;
+        p.movie->CreateObject(&row);
+        setString(p,row,"name",("Layer "+std::to_string(layer.id)).c_str());
+        row.SetMember("visible",layer.visible);
+        row.SetMember("opacity",layer.opacity);
+        rows.PushBack(row);
+    }
+    out.SetMember("layers",rows);
+    out.SetMember("active",active);
+    out.SetMember("limit",Editor::maxLayers);
+    out.SetMember("resetHistory",changed);
+    p.retVal->SetBoolean(false);
+}
 
 void exportHead(Params& p)
 {

@@ -184,17 +184,21 @@ try {
         }
         std::cout<<"Loaded "<<shape.offsets.size()<<" offsets for gesture checks.\n";
     }
-    unsigned runs{};
+    unsigned runs{},hidden{},faded{};
     for (const auto& scenario:input.at("scenarios")) {
         try {
             play(scenario,mesh,prior);
+            if (scenario.at("label")=="hidden layer") ++hidden;
+            if (scenario.at("label")=="faded layer") ++faded;
             ++runs;
         } catch (...) {
             std::cerr<<"Scenario "<<scenario.at("label")<<" failed.\n";
             throw;
         }
     }
-    CHECK(runs==14);
+    const bool layers=input.value("layers",false);
+    CHECK(hidden==unsigned(layers) && faded==unsigned(layers));
+    CHECK(runs==14+hidden+faded);
     std::cout<<runs<<" OpenRaceMenu Sculpt scenarios preserved the input after undo or unedited exit.\n";
     return 0;
 } catch (const std::exception& error) {

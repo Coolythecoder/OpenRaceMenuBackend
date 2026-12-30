@@ -1,7 +1,16 @@
 # RaceMenu parity matrix
 
+## 1.5 preview memory
+
+Browsing names no longer builds neighboring actors. Requested 3D previews remain available on modern desktop. Preset Apply remains separate across all three targets. [In-game performance checks](RUNTIME_TESTS.md#15-preview-memory) are pending.
+
 | Open Source RaceMenu feature | Implementation | Offline evidence | Remaining validation |
 | --- | --- | --- | --- |
+| Saved Sculpt projects in 1.5 | SculptProject, EditorLibrary, SculptMenu | Project serialization, layer and mesh integrity, and guarded publication | [Resume on a saved head](RUNTIME_TESTS.md#15-saved-projects-and-looks) |
+| Reusable looks in 1.5 | EditorHistory, EditorLibrary, EditorTools | Race key rebasing, slot isolation, undo and file validation | [Check appearance and body owners after recall](RUNTIME_TESTS.md#15-saved-projects-and-looks) |
+| Preset blending in 1.5 | EditorAction, PresetSelection | Numeric channels, body key order, sparse vertices, incompatible hosts and invalid strengths | [Compare a partial blend with full import](RUNTIME_TESTS.md#15-editor-tools) |
+| A/B comparison in 1.5 | EditorHistory and EditorTools | Slot replacement, undo, eviction, recovery and identity reset | [Check live face, body, tint and slider refresh](RUNTIME_TESTS.md#15-editor-tools) |
+| Sculpt layers in 1.5 | Sculpt and SculptMenu | Layer composition, visibility and stroke history | [Check overlap and visible offsets after reload](RUNTIME_TESTS.md#15-editor-tools) |
 | Head-part thumbnails in 1.4 | Player choices keep their attached meshes and context heads | ThumbnailCatalog and 2,230-record replay | [1.7.104 warm cache passed](RUNTIME_TESTS.md#14-thumbnail-retest). Verify a fresh cache, 1.5.97 and VR. |
 | Selective loading and repair in 1.4 | EditorAction, PresetSelection, PresetRepair | PresetSelection, PresetRepair, PresetInterop and frontend editor tools tests | [Check retained groups and missing dependencies](RUNTIME_TESTS.md#14-editor-tools) |
 | Appearance history and recovery in 1.4 | EditorTools and EditorHistory | Bounded history, branching, abandoned drafts, damaged files, cleanup and the frontend timer | [Check in-game undo, redo and recovery](RUNTIME_TESTS.md#14-editor-tools) |

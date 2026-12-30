@@ -1,18 +1,69 @@
-# Open Source RaceMenu 1.4
+# Open Source RaceMenu 1.5
 
 Open Source RaceMenu brings character editing, presets, Sculpt and appearance saves together in one installer. The backend retains the name `OpenRaceMenuBackend` in filenames, logs and developer tools.
 
-**Install the combined 1.4 FOMOD in MO2 or Vortex.** The ZIP includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), the independent SKSE backend, matching native companion and scripts. Disable any standalone OpenRaceMenu interface and original RaceMenu in this test profile. No separate UI download is needed.
+**Install the combined 1.5 FOMOD in MO2 or Vortex.** The ZIP includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), the independent SKSE backend, matching native companion and scripts. Disable any standalone OpenRaceMenu interface and original RaceMenu in this test profile. No separate UI download is needed.
 
-Version 1.4 adds selective imports, dependency checks, cosmetic repair and recoverable appearance history. It includes the [thumbnail fix](RUNTIME_TESTS.md#14-thumbnail-retest) for NPC-only parts and attached meshes. The save format is unchanged.
+Version 1.5 loads head-part thumbnails on demand and stops preparing 3D previews for neighboring presets. It keeps saved Sculpt projects, A/B looks and the existing save format. See the [large library test](RUNTIME_TESTS.md#15-preview-memory).
 
-The backend provides character editing, presets, Sculpt, desktop camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use the native, Papyrus and Scaleform interfaces. The backend and bridge report 1.4.0. The bundled `OpenRaceMenu.dll` companion retains version 1.0.1.
+The backend provides character editing, presets, Sculpt, desktop camera recall, body morphs, skeleton transforms, overlays and persistent appearance data. Mods can use the native, Papyrus and Scaleform interfaces. The backend and bridge report 1.5.0. The bundled `OpenRaceMenu.dll` companion retains version 1.0.1.
 
 **[Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/205760) · [Release notes](RELEASE_NOTES.md) · [Installation](#installation-and-rollback) · [Optional masters](#optional-masters) · [Known issues](KNOWN_ISSUES.md) · [Build from source](#build)**
 
+## Saved projects and looks
+
+To keep editable layers, choose **Sculpt → Head parts → History and layers →
+Sculpt layers → Save project as...** before returning to Sliders. Use
+**Open project** in the same menu to resume work. Projects include hidden
+layers, opacity, active layer, masks and the visibility and lock settings of
+editable parts. Opening a project replaces the current Sculpt edits and
+clears stroke undo. Save your current work first.
+
+To reuse an appearance, go to **Sliders → History → Compare A / B**.
+Store the current look in A or B, then choose **Save A as...** or **Save B as...**.
+Later, select **Saved looks**, choose a name and load it into either slot.
+The character changes only when you choose **Show A** or **Show B**.
+A look captures the visible appearance. Save a Sculpt project as well if
+you want to edit its layers again.
+
+The lists show files for the current race and sex, including files from
+other characters using the same folders. A project also needs the same
+editable head meshes and underlying face shape. For a different character,
+apply the matching look first, then open its Sculpt project. A look still
+requires the mods that supplied its appearance.
+
+Under `Data/SKSE/Plugins/CharGen/OpenRaceMenu/`, back up `Looks/*.ormlook`
+and `Projects/*.ormsculpt`. In MO2 check the mod receiving generated files
+or Overwrite. Use a name of 1–48 characters without a path or extension.
+Each folder holds up to 256 documents. Keep names distinct across races
+and sexes. The game save and a normal preset contain the visible Sculpt
+result. Only the project contains the separate layers.
+
+## Blending, comparison and Sculpt layers
+
+1. In **Sliders**, open **History → Compare A / B** and store **A** before making edits.
+   After changing the appearance, store **B**. Recall A or B in the same
+   editor to compare. Each changed recall is undoable. These slots clear
+   when the editor closes or you switch race or sex.
+2. To blend a nose, highlight a preset and open **Tools → Choose parts to load**.
+   Set **Nose** to **Load** and **Preset strength** to **50%**, review and apply.
+   The native nose sliders move halfway toward the preset. Applying another
+   blend starts from the new result. Recall A to try again from the original.
+3. Partial strength (1–99%) supports native face, eye, nose and lip sliders,
+   weight, body morphs by owner and compatible Sculpt offsets. Only supplied
+   keys and vertices are blended. Hair, parts, custom sliders, textures,
+   makeup and transforms stay as they were. Use **100%** for the usual
+   eleven groups and cosmetic repair.
+4. Open **Sculpt → Head parts → History and layers → Sculpt layers**. Make edits on separate layers and
+   hide or fade one to see its effect. Edit a visible layer at 100% opacity.
+   Changing layers or their composition clears stroke undo. Up to eight
+   layers share the current head. Finish with the layers you want visible.
+   **Save a project before returning to Sliders** to keep the layer stack.
+   Keep a checkpoint before experimenting.
+
 ## Preset tools and history
 
-Use a test profile and keep 1.3.2 for rollback. The 1.4 installer includes
+If you have the earlier 1.5 test build, replace the entire package even if your mod manager shows the same version. Use a test profile and keep your previous package for rollback. The 1.5 installer includes
 the new menu. Disable any older standalone UI.
 
 1. Highlight a file in **Presets** and press **I** or choose **Tools**. On
@@ -73,9 +124,9 @@ The desktop options include an optional **Frost** skin. Leave it unchecked to ke
 > The OpenRaceMenu team [announced that the next interface update will block this backend](https://www.nexusmods.com/skyrimspecialedition/mods/205760?tab=posts&comment_id=182730624).
 > Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it.
 
-The earlier `OpenRaceMenuBackend-1.2.4-fomod.zip` covers desktop only and requires that separate UI. When testing 1.4, switch profiles or disable both older packages first.
+The earlier `OpenRaceMenuBackend-1.2.4-fomod.zip` covers desktop only and requires that separate UI. When testing 1.5, switch profiles or disable both older packages first.
 
-### Upgrading to 1.4
+### Upgrading to 1.5
 
 **If an earlier build rejected an original RaceMenu co-save**, retest the original pre-migration save pair in a separate profile. A later save cannot recover records that never imported. See the [1.2.2 migration and editor checks](RUNTIME_TESTS.md#122-save-import-and-editor-rebuilds).
 
@@ -87,15 +138,16 @@ The earlier `OpenRaceMenuBackend-1.2.4-fomod.zip` covers desktop only and requir
 
 **SMP hairstyles** — Sculpt skips invisible collision meshes that could cover the face. Keep your hair and physics mods enabled. See the [test instructions](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer).
 
-**Mod Organizer 2** — In the Data tab, check that both `Interface/racesex_menu.swf` and `SKSE/Plugins/OpenRaceMenu.dll` come from the 1.4 package. Changing ESP order cannot resolve a file conflict.
+**Mod Organizer 2** — In the Data tab, check that both `Interface/racesex_menu.swf` and `SKSE/Plugins/OpenRaceMenu.dll` come from the 1.5 package. Changing ESP order cannot resolve a file conflict.
 
 ## Compatibility at a glance
 
+- The optimized 1.5 build passed a [desktop smoke test](RUNTIME_TESTS.md#15-desktop-smoke-test) on Skyrim 1.7.104 with SKSE 2.3.1. The editor opened and closed, and the backend recorded two saves.
 - The [Project Legacy integration](RUNTIME_TESTS.md#project-legacy) checks the vessel's active race and reloads staged face tints. Install Project Legacy separately. The optional ReLight lamp correction is independent. In-game validation is pending.
 - The [1.0.2 Eldergleam NG retest](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) passed on Skyrim 1.5.97. Sculpt recorded 12 mirrored edits on a male Nord. The original SMP hairstyle has off-screen coverage only.
 - On Skyrim 1.7.104 with SKSE 2.3.1 and the OpenRaceMenu 1.0.1 companion, [1.0.0 passed launch, existing-save restoration and a fresh save comparison](RUNTIME_TESTS.md#100-release-check). [Earlier tests](RUNTIME_TESTS.md#current-profile-checklist) cover the editor and other gameplay features across the 0.17 series.
 - The tester confirmed OBody NG 5.3.0, High Poly Head, equipment, skeletons and physics on one profile. The [compatibility matrix](PARITY_MATRIX.md#third-party-compatibility) distinguishes individual mod features, API dependencies and hard ESP masters.
-- The desktop choices exclude other 1.5.x versions and builds between 1.5.97 and 1.6.640. VR has its own experimental option. Check each runtime and mod combination in a separate profile.
+- The desktop choices exclude other 1.6.x versions and builds between 1.5.97 and 1.6.640. VR has its own experimental option. Check each runtime and mod combination in a separate profile.
 - Private hooks into `skee64.dll` and original RaceMenu assets are outside the replacement API. See the [known limitations](KNOWN_ISSUES.md), [method comparison](PARITY_MATRIX.md) and [release history](CHANGELOG.md).
 
 ## Installation and rollback
@@ -105,7 +157,7 @@ The earlier `OpenRaceMenuBackend-1.2.4-fomod.zip` covers desktop only and requir
 package supply the DLL and interface, then restart Skyrim. The message comes
 from the standalone 3D preview. [Check the preset separately](KNOWN_ISSUES.md#preset-browser).
 
-**If the stock editor opens and Sculpt is missing**, check that the 1.4 package supplies all 21 interface files. In MO2 check the Data tab. In Vortex check deployment and file conflicts. Reinstall the combined ZIP if files are missing, then restart Skyrim. The DLL alone cannot provide the menu.
+**If the stock editor opens and Sculpt is missing**, check that the 1.5 package supplies all 21 interface files. In MO2 check the Data tab. In Vortex check deployment and file conflicts. Reinstall the combined ZIP if files are missing, then restart Skyrim. The DLL alone cannot provide the menu.
 
 1. Use a test profile and keep a save from before the update. Install SKSE,
    Address Library and the Microsoft x64 Visual C++ runtime for the companion's
@@ -202,13 +254,13 @@ cannot establish that a mod's use of a quest, plugin internals or assets
 will work. Try the dependent mod on a test profile first.
 
 Run the read-only installation check against the active profile's Data
-folder and `plugins.txt`. Supply the complete 1.4 FOMOD to check the 21 UI
+folder and `plugins.txt`. Supply the complete 1.5 FOMOD to check the 21 UI
 files and match all three DLLs to one desktop or VR selection. The checker
 also compares active compatibility masters against the installer. Omit
 `--masters` and `--frontend` for the combined ZIP.
 
 ```powershell
-python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "Open-Source-RaceMenu-1.4.zip" --references --logs "<SKSE log folder>"
+python -B tools/check_install.py --data "<Skyrim>\Data" --plugins "<profile>\plugins.txt" --package "Open-Source-RaceMenu-1.5.zip" --references --logs "<SKSE log folder>"
 ```
 
 For filename compatibility, supply the matching FOMOD with `--package` so the checker can verify the bridge byte for byte.
@@ -681,11 +733,11 @@ Exported presets and changes saved to a character remain on disk.
 
 ## Integration notes
 
-- [Bridge.as](https://github.com/Coolythecoder/open-racemenu/blob/1075b6eefdc7935f858709f5e66f2b4348f4995d/source/actionscript/OpenRaceMenu/openracemenu/Bridge.as)
+- [Bridge.as](https://github.com/Coolythecoder/open-racemenu/blob/1b59c579f66c9f7f7230f86aa662f1ee084f3afa/source/actionscript/OpenRaceMenu/openracemenu/Bridge.as)
   reads the CharGen and NiOverride namespaces separately. The backend exposes
   implemented functions only, on the character creation movie. It leaves
   `OpenRaceMenuPreviews` to the bundled companion.
-- [PresetApply.as](https://github.com/Coolythecoder/open-racemenu/blob/1075b6eefdc7935f858709f5e66f2b4348f4995d/source/actionscript/OpenRaceMenu/openracemenu/PresetApply.as)
+- [PresetApply.as](https://github.com/Coolythecoder/open-racemenu/blob/1b59c579f66c9f7f7230f86aa662f1ee084f3afa/source/actionscript/OpenRaceMenu/openracemenu/PresetApply.as)
   can change the actor's race and sex between reading and loading. A menu
   session retains the validated document during that transition, then
   resolves forms and tint slots again before changing the player.
@@ -719,21 +771,22 @@ no FOMOD script. Run `python -B tests/VortexTests.py` to exercise both
 layouts with disposable files and verify failure handling.
 
 The combined source ZIP includes the matching frontend in `frontend/`. CMake uses
-that directory when present. A Git checkout of this repository fetches the
-[pinned 1.4 frontend](https://github.com/Coolythecoder/open-racemenu/tree/1075b6eefdc7935f858709f5e66f2b4348f4995d)
-for the native companion. To build the interface from a separate checkout, use
-that same revision. Run `node tests/editor-tools.js` from the frontend root to
-check the movie controller.
+that directory when present. A backend-only Git checkout fetches the
+[pinned 1.5 frontend source](https://github.com/Coolythecoder/open-racemenu/tree/1b59c579f66c9f7f7230f86aa662f1ee084f3afa)
+for native builds. To build the menu, use that same revision from
+`build/plugin/_deps/openrm_frontend-src/` or the bundled `frontend/` directory.
+From the frontend root, run `node tests/editor-tools.js` and
+`node tests/preset-browsing.js` to check editor behavior and preview requests.
 
 Build, test and run the `package` target for each of `plugin`, `plugin-se`
-and `plugin-vr`. Build `package_ui` separately in the bundled frontend tree.
+and `plugin-vr`. Build `package_ui` separately in the matching frontend tree.
 From the backend root, run the following command with that ZIP.
 
 ```powershell
 python -B tools/bundle_preview.py --ui path/to/OpenRaceMenu-UI-1.0.1-backend.zip
 ```
 
-The combined installer is `build/release-1.4-final/Open-Source-RaceMenu-1.4.zip`.
+The combined installer is `build/release-1.5-final/Open-Source-RaceMenu-1.5.zip`.
 
 ### Desktop development packages
 

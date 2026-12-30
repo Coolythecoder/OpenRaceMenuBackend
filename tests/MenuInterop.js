@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {spawnSync} = require('node:child_process');
-const {source, extract, model, bridge} = require('./FrontendSource');
+const {source, extract, model, bridge, layerController} = require('./FrontendSource');
 const [, , , checker, fixture] = process.argv;
 const menu = source('Menu.as', 'c894daa8458ef4fcd3dbe5c5ebea27e1c6697eb502e548831ae4e4fe9384c0b9');
 const presets = source('Presets.as', '1b0ff746c6d90c0bc85f910c11d763d139dda4c63505d0e6bcdfecc5ead2cf44');
@@ -16,7 +16,8 @@ const details = source('Details.as', 'f581478a2933b2dcf5174a19ef43324a59d1829eae
 const dyes = source('Dyes.as', 'c510ce0277480e84a8a026f2ab0810c829d376624c0bd4a21ecddb6873961b7e');
 const layout = source('../../Common/openrm/Layout.as', 'f378ba845c1634ae50a8dce67f506648f6b6d08e985afe0fd73770b8771c8207');
 const methods = (text, ...names) => names.map(name => extract(text, name)).join('\n')+'\n';
-const code = methods(model, 'Model', 'numeric', 'reject', 'setCategories', 'setChoices') +
+const code = (layerController ? methods(layerController, 'canSculpt') : '') +
+    methods(model, 'Model', 'numeric', 'reject', 'setCategories', 'setChoices') +
     methods(bridge, 'padKey') + methods(menu, 'announceSliders', 'requestHair') +
     methods(layout, 'overhang', 'shift') + methods(sculpt, 'importHead', 'readHead') +
     methods(presets, 'chooseFile', 'listFiles', 'pickFile', 'parentPath', 'normalize');
@@ -266,6 +267,16 @@ try {
         'ui.presets={bridge,menu:ui,chooseFile,listFiles,pickFile,parentPath,normalize};',
         'var editor={menu:ui,bridge,readHead,endGesture:function(){},showMapping:()=>++mapped,',
         '    meshes:[{name:"Face",vertices:3,morphable:true},{name:"Hair",vertices:3,morphable:false}]};',
+        // Run the 1.5 layer guard before opening the actual file picker.
+        // The earlier controller has no layer state or import restriction.
+        ...(layerController ? [
+            'var notices=[],layer={visible:false,opacity:100};',
+            'ui.editorTools={menu:{status:msg=>notices.push(msg)},canSculpt,layerData:{active:0,layers:[layer]}};',
+            'importHead.call(editor);assert(rows.length===0 && notices.length===1);',
+            'layer.visible=true;layer.opacity=50;',
+            'importHead.call(editor);assert(rows.length===0 && notices.length===2);',
+            'layer.opacity=100;',
+        ] : []),
         'importHead.call(editor);',
         'assert(rows.length===1 && rows[0].directory && rows[0].name==="Test Têtes");',
         'ui.presets.pickFile(rows[0]);assert(rows.length===2 && rows[0].name==="Parent folder");',

@@ -1,5 +1,36 @@
 # Implementation progress
 
+## 1.5 preview memory
+
+The optimized 1.5 build passed the [desktop smoke test](RUNTIME_TESTS.md#15-desktop-smoke-test). The game loaded the matching interface, backend and bridge. The tester confirmed in-game operation.
+
+The companion uses a single on-demand head-part worker. The latest visible window replaces pending work. Partial passes keep unseen thumbnails. The browser stops speculative 3D requests and limits retained scenes, materials and masks. See [runtime checks](RUNTIME_TESTS.md#15-preview-memory).
+
+## 1.5 saved Sculpt projects and reusable looks
+
+The editor now saves explicitly named .ormlook and .ormsculpt files under
+CharGen/OpenRaceMenu. The key uses the race's source plugin, local object
+number and sex. A saved look fills a comparison slot. Applying it retains
+unrelated body owners. A project rebuilds the layer stack from its saved
+base after checking the live head. The existing conditional mesh update
+publishes all hosts together. Neither feature requires a new co-save record.
+
+The [1.5 saved project and look checks](RUNTIME_TESTS.md#15-saved-projects-and-looks) are pending.
+
+## 1.5 combined editor update
+
+Version 1.5 combines the editor tools, saved projects and preview optimizations. The existing EditorAction
+binding exposes numeric preset blending, A/B appearance comparisons and
+temporary Sculpt layers. Partial imports compare the captured appearance,
+source file and requested settings again at confirmation. A/B uses the
+same validated snapshots as undo and redo. The visible layer composite
+uses the existing Sculpt offsets in presets and co-saves.
+
+Keep Skyrim SE 1.5.97, modern desktop and experimental VR as separate
+native choices in one installer. Verify the 16 desktop and 17 combined
+installation plans with Vortex's native parser. [Individual tool checks](RUNTIME_TESTS.md#15-editor-tools)
+are pending for 1.5.
+
 ## 1.4 editor tools
 
 The bundled movie calls the additional CharGen EditorAction binding for dependency

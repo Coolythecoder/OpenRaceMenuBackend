@@ -357,7 +357,7 @@ Editor::Editor(Settings settings) : settings_(std::move(settings))
 bool Editor::add(Surface surface,const SculptHost* initial)
 {
     const auto count = surface.points.size();
-    if (!history_.empty() || gesture_ != Gesture::none || meshes_.size() >= maxMeshes ||
+    if (!history_.empty() || !layerParts_.empty() || gesture_ != Gesture::none || meshes_.size() >= maxMeshes ||
         count < 3 || count > 65535 || count + totalPoints_ > maxPoints || surface.triangles.empty() ||
         surface.triangles.size() > maxTriangles-totalFaces_ || !surface.basis.valid() ||
         (!surface.uv.empty() && surface.uv.size() != count) ||
@@ -560,11 +560,186 @@ std::vector<Editor::Handle> Editor::affected(const Hit& hit) const
     return handles;
 }
 
-void Editor::start(Index mesh)
+bool Editor::layerEditable() const
+{
+    const auto& layer=layers_[activeLayer_];
+    return layer.visible && layer.opacity==100;
+}
+
+LayerResult Editor::modifyLayer(LayerOp op,Index index,Index value)
+{
+    if (meshes_.empty() || gesture_!=Gesture::none || index>=layers_.size()) return LayerResult::invalid;
+    auto next=layers_;
+    auto active=activeLayer_;
+    switch (op) {
+    case LayerOp::add:
+        if (next.size()>=maxLayers || lastLayerId_==UINT32_MAX) return LayerResult::invalid;
+        active=static_cast<Index>(next.size());
+        next.push_back(Layer{lastLayerId_+1});
+        break;
+    case LayerOp::select:
+        active=index;
+        break;
+    case LayerOp::visible:
+        if (value>1) return LayerResult::invalid;
+        next[index].visible=value!=0;
+        break;
+    case LayerOp::opacity:
+        if (value>100) return LayerResult::invalid;
+        next[index].opacity=value;
+        break;
+    case LayerOp::remove:
+        if (next.size()==1) return LayerResult::invalid;
+        next.erase(next.begin()+index);
+        if (index<active || active==next.size()) --active;
+        break;
+    default:
+        return LayerResult::invalid;
+    }
+    if (active==activeLayer_ && next==layers_) return LayerResult::unchanged;
+    const auto id=layers_[index].id;
+    if (!compose(op==LayerOp::select || op==LayerOp::add ? 0 : id,next)) return LayerResult::invalid;
+    if (op==LayerOp::remove)
+        for (auto& [part,data]:layerParts_) data.edits.erase(id);
+    if (op==LayerOp::add) ++lastLayerId_;
+    layers_.swap(next);
+    activeLayer_=active;
+    // Stroke entries contain absolute before/after points. They cannot be
+    // replayed against a different composite or attributed to another layer.
+    history_.clear();
+    cursor_=-1;
+    hover_.reset();
+    ++revision_;
+    return LayerResult::changed;
+}
+
+Editor::Contribution Editor::freeze(const LayerPart& part,const Mesh& mesh) const
+{
+    // Freeze only final edits relative to the unrounded sum of all the
+    // other layers. Subtracting the displayed float would leave a phantom
+    // offset after Clear over a fractional blend. Never consume undo here.
+    const auto active=layers_[activeLayer_].id;
+    auto current=part.edits.at(active);
+    std::vector<std::pair<const Contribution*,double>> visible;
+    for (const auto& layer:layers_) {
+        if (layer.id==active || !layer.visible || !layer.opacity) continue;
+        if (auto it=part.edits.find(layer.id);it!=part.edits.end())
+            visible.emplace_back(&it->second,double(layer.opacity)/100.);
+    }
+    for (std::size_t i=0;i<part.opening.points.size();++i) {
+        if (part.opening.original[i]!=mesh.usesOriginal(i)) current.replaced[i]=!mesh.usesOriginal(i);
+        const auto before=part.opening.points[i],after=mesh.surface.points[i];
+        if (before==after) continue;
+        const auto base=part.base.points[i];
+        double x=base.x,y=base.y,z=base.z;
+        for (const auto& [edit,weight]:visible) {
+            const auto& d=edit->offsets[i];
+            x+=d[0]*weight;
+            y+=d[1]*weight;
+            z+=d[2]*weight;
+        }
+        auto& delta=current.offsets[i];
+        if (before.x!=after.x) delta[0]=double(after.x)-x;
+        if (before.y!=after.y) delta[1]=double(after.y)-y;
+        if (before.z!=after.z) delta[2]=double(after.z)-z;
+    }
+    return current;
+}
+
+bool Editor::composite(Shape& out,const LayerPart& part,const Mesh& mesh,
+    std::span<const Layer> layers,Index active,const Contribution* draft)
+{
+    out=part.base;
+    std::vector<std::pair<const Contribution*,double>> visible;
+    for (const auto& layer:layers) {
+        if (!layer.visible || !layer.opacity) continue;
+        if (layer.id==active && draft) visible.emplace_back(draft,double(layer.opacity)/100.);
+        else if (auto it=part.edits.find(layer.id);it!=part.edits.end())
+            visible.emplace_back(&it->second,double(layer.opacity)/100.);
+    }
+    for (std::size_t i=0;i<out.points.size();++i) {
+        auto& p=out.points[i];
+        double x=p.x,y=p.y,z=p.z;
+        bool original=out.original[i];
+        for (const auto& [edit,weight]:visible) {
+            const auto& d=edit->offsets[i];
+            x+=d[0]*weight;
+            y+=d[1]*weight;
+            z+=d[2]*weight;
+            if (edit->replaced[i]) original=false;
+        }
+        p={float(x),float(y),float(z)};
+        const bool atBase=p==part.base.points[i];
+        if (!atBase && (!finite(p) || !finite(mesh.surface.basis.localVector(p-mesh.rest[i]),1000)))
+            return false;
+        out.original[i]=original && atBase;
+    }
+    return true;
+}
+
+bool Editor::compose(Index changed,std::span<const Layer> layers)
+{
+    // Validate every affected host before changing even one. Two layers
+    // can cancel each other but exceed the offset limit when shown alone.
+    std::map<Index,Shape> updates;
+    std::map<Index,Contribution> frozen;
+    const auto active=layers_[activeLayer_].id;
+    for (const auto& [index,part]:layerParts_) {
+        const auto& m=meshes_[index];
+        const Contribution* draft=nullptr;
+        if (!part.opening.points.empty()) draft=&frozen.emplace(index,freeze(part,m)).first->second;
+        if (!part.edits.contains(changed)) continue;
+        Shape shape;
+        if (!composite(shape,part,m,layers,active,draft)) return false;
+        bool different=shape.points!=m.surface.points;
+        for (std::size_t i=0;!different && i<m.original.size();++i)
+            different=shape.original[i]!=m.usesOriginal(i);
+        if (different) updates.emplace(index,std::move(shape));
+    }
+    for (auto& [index,edit]:frozen) {
+        auto& part=layerParts_.at(index);
+        part.edits.at(active)=std::move(edit);
+        part.opening={};
+    }
+    for (auto& [index,shape]:updates) {
+        auto& m=meshes_[index];
+        m.surface.points.swap(shape.points);
+        for (std::size_t i=0;i<m.original.size();++i) m.original[i].active=shape.original[i];
+        m.rebuild();
+        touched_.insert(index);
+        pending_.insert(index);
+    }
+    if (!updates.empty()) ++activity_.geometry;
+    return true;
+}
+
+void Editor::start(Index mesh,bool geometry)
 {
     active_ = mesh;
     changes_.clear();
-    marked_.assign(meshes_[mesh].surface.points.size(),-1);
+    const auto& m=meshes_[mesh];
+    const auto count=m.surface.points.size();
+    marked_.assign(count,-1);
+    if (!geometry) return;
+    // Allocate per part on its first geometry edit, never for the other
+    // captured meshes, a mask, or an empty layer.
+    auto& part=layerParts_[mesh];
+    if (part.opening.points.empty()) {
+        Shape initial;
+        initial.points=m.surface.points;
+        initial.original.resize(count);
+        for (std::size_t i=0;i<count;++i) initial.original[i]=m.usesOriginal(i);
+        if (part.base.points.empty()) part.base=initial;
+        part.opening=std::move(initial);
+    }
+    auto& edits=part.edits;
+    const auto id=layers_[activeLayer_].id;
+    if (!edits.contains(id)) {
+        Contribution data;
+        data.offsets.resize(count);
+        data.replaced.resize(count);
+        edits.emplace(id,std::move(data));
+    }
 }
 
 void Editor::remember(std::uint16_t i)
@@ -661,9 +836,11 @@ bool Editor::begin(Gesture kind,Point screen)
     panStart_ = view_.pan;
     hover_.reset();
     if (kind == Gesture::paint) {
+        const bool geometry=tool_!=Tool::mask && tool_!=Tool::unmask;
+        if (geometry && !layerEditable()) return false;
         anchor_ = hover_ = pick(screen);
         if (!anchor_) return false;
-        start(anchor_->mesh);
+        start(anchor_->mesh,geometry);
         if (tool_ == Tool::move) handles_ = affected(*anchor_);
         else paint(*anchor_);
     }
@@ -753,7 +930,8 @@ Editor::Result Editor::end(Gesture kind)
 Editor::Result Editor::clear(Index index,bool mask)
 {
     if (index >= meshes_.size() || gesture_ != Gesture::none || !meshes_[index].surface.morphable) return {};
-    start(index);
+    if (!mask && !layerEditable()) return {};
+    start(index,!mask);
     auto& mesh = meshes_[index];
     for (std::size_t i=0; i<mesh.rest.size(); ++i) {
         if (mask ? mesh.masked[i] == 0 : mesh.surface.points[i] == mesh.rest[i] && !mesh.usesOriginal(i)) continue;
@@ -767,7 +945,7 @@ Editor::Result Editor::clear(Index index,bool mask)
 
 bool Editor::canImport(Index index,std::span<const Vec3> points) const
 {
-    if (index >= meshes_.size() || gesture_ != Gesture::none) return false;
+    if (index >= meshes_.size() || gesture_ != Gesture::none || !layerEditable()) return false;
     const auto& mesh = meshes_[index];
     if (!mesh.surface.morphable || points.size() != mesh.rest.size()) return false;
     for (std::size_t i=0; i<points.size(); ++i) {
@@ -780,7 +958,7 @@ Editor::Result Editor::importMesh(Index index,std::span<const Vec3> points)
 {
     if (!canImport(index,points)) return {};
     auto& mesh = meshes_[index];
-    start(index);
+    start(index,true);
     for (std::size_t i=0; i<points.size(); ++i) {
         if (mesh.masked[i] || mesh.surface.points[i] == points[i]) continue;
         remember(static_cast<std::uint16_t>(i));

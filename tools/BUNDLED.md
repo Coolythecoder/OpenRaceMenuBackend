@@ -1,13 +1,77 @@
-# Open Source RaceMenu 1.4
+# Open Source RaceMenu 1.5
 
 This installer includes the matching
 OpenRaceMenu frontend. No separate interface or original RaceMenu download is
-needed. The backend and bridge report 1.4.0. The forked interface companion
+needed. The backend and bridge report 1.5.0. The forked interface companion
 keeps its own version number, 1.0.1.
+
+## Preview memory in 1.5
+
+The preset browser waits for a preview request. Browsing filenames no longer
+prepares neighboring actors or their temporary tint files. The first preview
+of a new choice may take longer. Closing the browser releases its scene,
+material and tint caches when pending work finishes.
+
+Head-part thumbnails are checked as you browse. The first visit to a page
+may show placeholders while images load. Keep your existing thumbnail cache.
+Large DDS files without a suitable mip level are processed in strips to
+reduce peak memory during preview generation. The game still uses your
+original meshes and textures.
+
+## Saved projects and looks
+
+To keep editable layers, choose **Sculpt → Head parts → History and layers →
+Sculpt layers → Save project as...** before returning to Sliders. Use
+**Open project** in the same menu to resume work. Projects include hidden
+layers, opacity, active layer, masks and the visibility and lock settings of
+editable parts. Opening a project replaces the current Sculpt edits and
+clears stroke undo. Save your current work first.
+
+To reuse an appearance, go to **Sliders → History → Compare A / B**.
+Store the current look in A or B, then choose **Save A as...** or **Save B as...**.
+Later, select **Saved looks**, choose a name and load it into either slot.
+The character changes only when you choose **Show A** or **Show B**.
+A look captures the visible appearance. Save a Sculpt project as well if
+you want to edit its layers again.
+
+The lists show files for the current race and sex, including files from
+other characters using the same folders. A project also needs the same
+editable head meshes and underlying face shape. For a different character,
+apply the matching look first, then open its Sculpt project. A look still
+requires the mods that supplied its appearance.
+
+Under `Data/SKSE/Plugins/CharGen/OpenRaceMenu/`, back up `Looks/*.ormlook`
+and `Projects/*.ormsculpt`. In MO2 check the mod receiving generated files
+or Overwrite. Use a name of 1–48 characters without a path or extension.
+Each folder holds up to 256 documents. Keep names distinct across races
+and sexes. The game save and a normal preset contain the visible Sculpt
+result. Only the project contains the separate layers.
+
+## Blending, comparison and Sculpt layers
+
+1. In **Sliders**, open **History → Compare A / B** and store **A** before making edits.
+   After changing the appearance, store **B**. Recall A or B in the same
+   editor to compare. Each changed recall is undoable. These slots clear
+   when the editor closes or you switch race or sex.
+2. To blend a nose, highlight a preset and open **Tools → Choose parts to load**.
+   Set **Nose** to **Load** and **Preset strength** to **50%**, review and apply.
+   The native nose sliders move halfway toward the preset. Applying another
+   blend starts from the new result. Recall A to try again from the original.
+3. Partial strength (1–99%) supports native face, eye, nose and lip sliders,
+   weight, body morphs by owner and compatible Sculpt offsets. Only supplied
+   keys and vertices are blended. Hair, parts, custom sliders, textures,
+   makeup and transforms stay as they were. Use **100%** for the usual
+   eleven groups and cosmetic repair.
+4. Open **Sculpt → Head parts → History and layers → Sculpt layers**. Make edits on separate layers and
+   hide or fade one to see its effect. Edit a visible layer at 100% opacity.
+   Changing layers or their composition clears stroke undo. Up to eight
+   layers share the current head. Finish with the layers you want visible.
+   **Save a project before returning to Sliders** to keep the layer stack.
+   Keep a checkpoint before experimenting.
 
 ## Preset tools and history
 
-Use a test profile and keep 1.3.2 for rollback. The 1.4 installer includes
+If you have the earlier 1.5 test build, replace the entire package even if your mod manager shows the same version. Use a test profile and keep your previous package for rollback. The 1.5 installer includes
 the new menu. Disable any older standalone UI.
 
 1. Highlight a file in **Presets** and press **I** or choose **Tools**. On
@@ -47,7 +111,7 @@ You can keep your existing thumbnail cache.
 
 If the browser says “SKEE could not load this preset”, check that this
 package supplies `SKSE/Plugins/OpenRaceMenu.dll` and the interface. Disable
-the standalone UI and restart Skyrim. Version 1.4 handles the standalone
+the standalone UI and restart Skyrim. Version 1.5 handles the standalone
 browser's generated tint name and checks optional cosmetics during preview.
 The separate 3D model is available only on modern desktop Skyrim.
 
@@ -111,7 +175,7 @@ catalog can list a registration even when its source mod is missing a texture.
 Try a small Sculpt edit and Undo. Save to a new slot, quit, reload and check
 the appearance before reopening the editor.
 
-To roll back, disable the 1.4 package, restore the earlier profile and load
+To roll back, disable the 1.5 package, restore the earlier profile and load
 the original save with its matching co-save. Keep test saves separate.
 
 The [settings reference](https://github.com/Coolythecoder/OpenRaceMenuBackend/blob/main/CONFIGURATION.md)
@@ -121,6 +185,6 @@ bundle. References to installing a separate UI apply to the older installer.
 
 ## Source and credits
 
-- The matching source package is `OpenRaceMenuBackend-1.4.0-source.zip`. The [backend repository](https://github.com/Coolythecoder/OpenRaceMenuBackend) tracks development.
-- The combined source ZIP includes the [matching 1.4 frontend](https://github.com/Coolythecoder/open-racemenu/tree/1075b6eefdc7935f858709f5e66f2b4348f4995d), based on Wuerfelhusten's OpenRaceMenu 1.0.1.
+- The matching source package is `OpenRaceMenuBackend-1.5.0-source.zip`. The [backend repository](https://github.com/Coolythecoder/OpenRaceMenuBackend) tracks development.
+- The combined source ZIP includes the matching 1.5 frontend, based on Wuerfelhusten's OpenRaceMenu 1.0.1.
 - [Backend notices](THIRD_PARTY_NOTICES.md) and [interface notices](../OpenRaceMenuUI/THIRD_PARTY_NOTICES.md)

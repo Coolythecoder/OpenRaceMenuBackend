@@ -26,7 +26,7 @@ game meshes, textures, presets, SKSE or Address Library files are distributed.
   `tests/interop/OBody530.h` for a cross-interface consumer test.
 - [OpenRaceMenu 1.0.1](https://github.com/Wuerfelhusten/open-racemenu/tree/04649d66252c3ba0668a1fd8fb9c232b0f6a1247),
   by Wuerfelhusten and contributors. Development builds use the
-  [frontend fork](https://github.com/Coolythecoder/open-racemenu/tree/1075b6eefdc7935f858709f5e66f2b4348f4995d)
+  [frontend fork](https://github.com/Coolythecoder/open-racemenu/tree/1b59c579f66c9f7f7230f86aa662f1ee084f3afa)
   with the appearance client replaced by `src/companion/Appearance.cpp`.
   The build generates local copies of selected preview sources and routes
   their queued scene work through the game-thread scheduler. The pinned

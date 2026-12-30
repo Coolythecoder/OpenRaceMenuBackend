@@ -188,7 +188,7 @@ struct Assignment {
     BodyMorphs body;
     Destination target;
     std::size_t jsonBytes{};
-    // Only Undo/Redo has a complete before-image from this editor session.
+    // Undo, redo and A/B recalls use a complete capture from this editor session.
     bool restoreBody{};
 };
 // Check the exact persistent projection before switching race, publishing

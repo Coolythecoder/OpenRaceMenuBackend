@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "orm/PresetSelection.h"
 #include "orm/Materials.h"
+#include "orm/PresetRepair.h"
 
+#include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -214,6 +217,148 @@ void extraFields()
     const auto repaired=sel::merge(live,partial,sel::tints,{}).preset;
     check(repaired.tints==std::vector<Tint>{live.tints[0],partial.tints[0]},"Discarded a repaired tint slot");
 }
+
+void blendShapes()
+{
+    auto live=player(),source=donor();
+    live.morphs[18]=(std::numeric_limits<float>::max)();
+    const auto before=serializePreset(live,1,1);
+    const auto input=serializePreset(source,1,1);
+    const auto mask=sel::eyes|sel::nose|sel::lips;
+    const auto result=sel::blend(live,source,mask,{},25);
+    auto expected=live;
+    for (unsigned i:{0u,1u,7u,8u,9u,10u,11u,12u,13u,17u}) expected.morphs[i]=0.25F;
+    check(result.skipped.empty() && serializePreset(result.preset,1,1)==serializePreset(expected,1,1),
+        "Partial feature blend touched other sliders, parts or edits");
+    const auto face=sel::blend(live,source,sel::face,{},50).preset;
+    check(face.morphs[2]==0 && face.morphs[16]==0 && face.morphs[18]==live.morphs[18] &&
+        face.presets==live.presets && face.extra==live.extra && face.parts==live.parts,
+        "Face blend imported discrete or unknown channels");
+    for (const auto amount:{1u,99u}) {
+        const auto p=sel::blend(live,source,sel::nose,{},amount).preset;
+        check(std::abs(p.morphs[0]-(0.5F-static_cast<float>(amount)/100.F))<1e-6F,
+            "Incorrect blend strength");
+    }
+    check(serializePreset(live,1,1)==before && serializePreset(source,1,1)==input,
+        "Blend mutated an input");
+    for (const auto amount:{0u,100u,101u,UINT32_MAX})
+        reject([&]{(void)sel::blend(live,source,mask,{},amount);});
+    reject([&]{(void)sel::blend(live,source,0,{},50);});
+    reject([&]{(void)sel::blend(live,source,mask|sel::hair,{},50);});
+    source.morphs.clear();
+    reject([&]{(void)sel::blend(live,source,sel::face,{},50);});
+    source.morphs={std::numeric_limits<float>::quiet_NaN()};
+    reject([&]{(void)sel::blend(live,source,sel::nose,{},50);});
+    source.morphs={1};
+    reject([&]{(void)sel::blend(live,source,sel::lips,{},50);});
+    live.morphs.clear();
+    reject([&]{(void)sel::blend(live,source,sel::nose,{},50);});
+}
+
+void numericReview()
+{
+    auto source=donor();
+    source.extra.sculpt["actors/base.tri"]={32,{{7,{1,2,3}}}};
+    const auto original=source;
+    source.headTexture="Missing.esp|001122";
+    sel::numericSource(source);
+    check(source.mods.empty() && source.modNames.empty() && source.parts.empty() &&
+        source.presets.empty() && source.tints.empty() && source.headTexture.empty() &&
+        !source.hairColor && source.morphs.size()==18 && source.weight==original.weight,
+        "Blend review included non-numeric native data");
+    AppearanceData expected;
+    expected.sculpt=original.extra.sculpt;
+    expected.body=original.extra.body;
+    check(source.extra==expected && source.bodyRegistrationOrder==original.bodyRegistrationOrder,
+        "Blend review retained unsupported fields or dropped numeric data");
+    const auto unavailable=[](std::string_view){return false;};
+    const auto review=sel::review(source,sel::blendMask,false,unavailable,unavailable);
+    check(review.allowed && review.issues.empty(),"Unrelated missing files blocked a blend");
+    const auto mixed=sel::blend(player(),source,sel::blendMask,resolve,50).preset;
+    check(mixed.morphs[0]==0 && mixed.weight==35.5F &&
+        mixed.extra.sculpt.at("actors/base.tri").offsets.at(7)==Vec3{0.5F,1.F,1.5F},
+        "Numeric fields did not survive review");
+    source.extra.body["Hips"]["Missing.esp"]=1;
+    check(!sel::review(source,sel::body,false,unavailable,unavailable).allowed,
+        "Blend ignored an unavailable body plugin");
+    check(sel::review(source,sel::body,true,unavailable,unavailable).allowed &&
+        !source.extra.body.contains("Hips"),"Repair left a missing owner in the blend");
+    const auto repaired=sel::blend(player(),source,sel::body,{},50).preset;
+    check(repaired.extra.body==mixed.extra.body && repaired.bodyRegistrationOrder,
+        "Legacy body traversal differs after repair");
+}
+
+void blendBodyKeys()
+{
+    auto live=player();
+    live.extra.body["Hips"]["OBody"]=0.25F;
+    live.extra.body["Hips"]["Other"]=0.75F;
+    live.extra.body["Waist"]["OBody"]=-0.5F;
+    live.extra.body["Processed"]["OBody"]=0;
+    Preset source;
+    source.bodyRegistrationOrder=true;
+    source.extra.body["hips"]["obody"]=0.75F;
+    source.extra.body["hips"]["Third"]=-1.F;
+    source.extra.body["New"]["OBody"]=0;
+    auto expected=live;
+    expected.extra.body["Hips"]["OBody"]=0.5F;
+    expected.extra.body["Hips"]["Third"]=-0.5F;
+    expected.extra.body["New"]["OBody"]=0;
+    const auto result=sel::blend(live,source,sel::body,{},50).preset;
+    check(result.extra.body==expected.extra.body && result.weight==live.weight &&
+        result.bodyRegistrationOrder,"Body blend lost an owner, zero marker or key order");
+    const auto reloaded=parsePreset(serializePreset(result,1,1));
+    obm::Store store;
+    store.replaceActor(20,live.extra.body);
+    store.replaceActor(20,reloaded.extra.body,true);
+    check(store.snapshot(20).morphs==expected.extra.body,"Owner replacement erased unmentioned body edits");
+    source.weight=101.F;
+    reject([&]{(void)sel::blend(live,source,sel::body,{},50);});
+    source.weight=0.F;
+    live.weight.reset();
+    reject([&]{(void)sel::blend(live,source,sel::body,{},50);});
+    source.weight.reset();
+    source.extra.body["hips"]["obody"]=std::numeric_limits<float>::infinity();
+    reject([&]{(void)sel::blend(live,source,sel::body,{},50);});
+}
+
+void blendSculptHosts()
+{
+    const auto parts=[](const FormKey& key) {
+        auto part=resolve(key);
+        if (part && part->type==2) part->host="eyes.tri";
+        return part;
+    };
+    auto live=player(),source=donor();
+    live.extra.sculpt["actors/base.tri"]={32,{{7,{0,2,4}},{9,{1,2,3}}}};
+    live.extra.sculpt["eyes.tri"]={32,{{8,{0,1,0}}}};
+    auto& mesh=source.extra.sculpt["Meshes\\Actors\\BASE.TRI"];
+    mesh={32,{{7,{2,0,-4}},{11,{4,2,0}}}};
+    const auto mixed=sel::blend(live,source,sel::face|sel::sculpt,parts,50).preset;
+    auto expected=live.extra;
+    expected.sculpt.at("actors/base.tri").offsets[7]={1,1,0};
+    expected.sculpt.at("actors/base.tri").offsets[11]={2,1,0};
+    check(mixed.extra==expected && mixed.parts==live.parts && mixed.morphs[2]==0,
+        "Sculpt blend replaced a mesh, lost edits or used the wrong host");
+    const auto attempt=[&]{(void)sel::blend(live,source,sel::sculpt,parts,50);};
+    mesh.vertices=0;
+    reject(attempt);
+    mesh.vertices=33;
+    reject(attempt);
+    mesh.vertices=32;
+    mesh.offsets[32]={0,0,0};
+    reject(attempt);
+    mesh.offsets.erase(32);
+    source.extra.sculpt["Actors/base.tri"]=mesh;
+    reject(attempt);
+    source.extra.sculpt.erase("Actors/base.tri");
+    source.extra.sculpt["unknown.tri"]=mesh;
+    reject(attempt);
+    source.extra.sculpt.erase("unknown.tri");
+    reject([&]{(void)sel::blend(live,source,sel::sculpt,{},50);});
+    mesh.offsets.clear();
+    reject(attempt);
+}
 } // namespace
 
 int main()
@@ -223,6 +368,10 @@ try {
     dependencies();
     sculptHosts();
     extraFields();
+    blendShapes();
+    numericReview();
+    blendBodyKeys();
+    blendSculptHosts();
     std::cout<<"Preset selection and dependency checks passed\n";
 } catch (const std::exception& e) {
     std::cerr<<e.what()<<'\n';

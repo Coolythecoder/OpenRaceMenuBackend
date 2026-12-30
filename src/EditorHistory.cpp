@@ -2,6 +2,7 @@
 #include "orm/EditorHistory.h"
 #include "orm/Cosave.h"
 #include "orm/Preset.h"
+#include "orm/Text.h"
 
 #include <atomic>
 #include <charconv>
@@ -131,6 +132,15 @@ bool replace(const fs::path& path,Identity id,std::uint64_t token,const std::str
 }
 } // namespace
 
+std::string lookIdentity(std::string_view plugin,std::uint32_t race,std::uint32_t sex)
+{
+    if (!race || (race>>24)==0xFF || sex>1) throw std::invalid_argument("Invalid race or sex.");
+    const bool light=(race>>24)==0xFE;
+    const auto local=race & (light ? 0xFFFu : 0xFFFFFFu);
+    if (!local) throw std::invalid_argument("Missing race ID.");
+    return formIdentifier(lower(plugin),local)+"/"+std::to_string(sex);
+}
+
 void History::begin(const fs::path& root,Identity id)
 {
     if (!id.race || id.sex>1) throw std::invalid_argument("Invalid editor identity");
@@ -154,7 +164,7 @@ void History::begin(const fs::path& root,Identity id)
 Status History::status() const noexcept
 {
     return {cursor_,entries_.empty() ? 0 : entries_.size()-cursor_-1,pending_,
-        !entries_.empty() && !pending_ && !blocked_ && disk_==entries_[cursor_],blocked_};
+        !entries_.empty() && !pending_ && !blocked_ && disk_==entries_[cursor_],blocked_,bool(a_),bool(b_)};
 }
 
 void History::append(Snapshot snapshot) noexcept
@@ -187,6 +197,32 @@ bool History::checkpoint(std::string json)
     return true;
 }
 
+void History::remember(Slot slot)
+{
+    if (entries_.empty()) throw std::invalid_argument("No current appearance");
+    auto& destinationSlot=slot==Slot::a ? a_ : b_;
+    destinationSlot=entries_[cursor_];
+    (slot==Slot::a ? importedA_ : importedB_)=false;
+    revision_=revision();
+}
+
+void History::loadLook(Slot slot,std::string json)
+{
+    if (entries_.empty()) throw std::invalid_argument("No current appearance");
+    if (!valid(json)) throw std::invalid_argument("Invalid saved look");
+    auto& destinationSlot=slot==Slot::a ? a_ : b_;
+    destinationSlot=std::make_shared<const std::string>(std::move(json));
+    (slot==Slot::a ? importedA_ : importedB_)=true;
+    revision_=revision();
+}
+
+const std::string& History::look(Slot slot) const
+{
+    const auto& source=slot==Slot::a ? a_ : b_;
+    if (!source) throw std::invalid_argument("Store an appearance in this slot first");
+    return *source;
+}
+
 const History::Snapshot* History::target(Action action) const noexcept
 {
     if (entries_.empty()) return nullptr;
@@ -194,6 +230,8 @@ const History::Snapshot* History::target(Action action) const noexcept
     case Action::undo: return cursor_ ? &entries_[cursor_-1] : nullptr;
     case Action::redo: return cursor_+1<entries_.size() ? &entries_[cursor_+1] : nullptr;
     case Action::recover: return pending_ ? &disk_ : nullptr;
+    case Action::recallA: return a_ ? &a_ : nullptr;
+    case Action::recallB: return b_ ? &b_ : nullptr;
     }
     return nullptr;
 }
@@ -215,6 +253,7 @@ std::optional<Move> History::prepare(Action action)
     Move move;
     move.revision_=revision_;
     move.action_=action;
+    move.imported_=(action==Action::recallA && importedA_) || (action==Action::recallB && importedB_);
     move.json=**snapshot;
     return move;
 }
@@ -226,6 +265,12 @@ bool History::commit(const Move& move) noexcept
     switch (move.action_) {
     case Action::undo: --cursor_; break;
     case Action::redo: ++cursor_; break;
+    case Action::recallA:
+    case Action::recallB:
+        // Recalling is an edit. Do not consume a pending recovery or
+        // destroy the redo branch on an identical comparison.
+        if (*entries_[cursor_]!=**next) append(*next);
+        break;
     case Action::recover:
         if (*entries_[cursor_]!=*disk_) append(disk_);
         pending_=false;
@@ -266,6 +311,9 @@ bool History::finish() noexcept
     const bool clean=pending_ || !disk_ || publish({});
     entries_.clear();
     disk_.reset();
+    a_.reset();
+    b_.reset();
+    importedA_=importedB_=false;
     root_.clear();
     cursor_=bytes_=revision_=diskRevision_=0;
     identity_={};

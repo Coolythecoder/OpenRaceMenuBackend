@@ -2,9 +2,11 @@
 #include "Presets.h"
 #include "Appearance.h"
 #include "EditorEntry.h"
+#include "EditorDocuments.h"
 #include "FaceRuntime.h"
 #include "MenuEvents.h"
 #include "Resources.h"
+#include "SculptMenu.h"
 #include "State.h"
 #include "orm/Characters.h"
 #include "orm/EditorHistory.h"
@@ -27,6 +29,7 @@ struct Request {
     std::string path;
     std::uint32_t mask{selection::all};
     bool repair{};
+    std::uint32_t blend{100};
     bool operator==(const Request&) const=default;
 };
 
@@ -49,6 +52,13 @@ Request request(Value& input,bool inspect)
         result.mask=unsignedId(mask.GetNumber()).value_or(0);
     } else if (!inspect) throw std::invalid_argument("Review your selection first");
     result.repair=flag(input,"repair");
+    Value blend;
+    if (input.GetMember("blend",&blend)) {
+        result.blend=blend.IsNumber() ? unsignedId(blend.GetNumber()).value_or(0) : 0;
+        if (!result.blend || result.blend>100) throw std::invalid_argument("Choose a strength from 1 to 100%");
+        if (result.blend<100 && (!result.mask || (result.mask&~selection::blendMask) || result.repair))
+            throw std::invalid_argument("Partial strength requires numeric groups only. Turn off repair.");
+    }
     return result;
 }
 
@@ -73,6 +83,24 @@ std::optional<selection::ResolvedPart> partInfo(const FormKey& key)
     return selection::ResolvedPart{part->type.underlying(),host,part->GetFormID(),std::string(file->GetFilename()),vertices};
 }
 
+// A reusable look can outlive its original load order. Check dependencies
+// before replacing a slot, then resolve them again before applying that slot.
+void validateLook(Preset& preset,RE::PlayerCharacter& actor,const Target& target)
+{
+    auto* data=RE::TESDataHandler::GetSingleton();
+    if (!data) throw std::runtime_error("Plugin list unavailable");
+    if (characters::prepareBody(preset,[&](std::string_view name) {
+        return data->LookupLoadedModByName(name) || data->LookupLoadedLightModByName(name);
+    })) throw std::invalid_argument("A body morph plugin used by the look is missing.");
+    if (std::ranges::any_of(preset.extra.sculpt,[](const auto& row){return !row.second.offsets.empty();})) {
+        // Compare the file's offsets with its own resolved primary parts.
+        // The current player's hair or head can intentionally be different.
+        (void)selection::merge(preset,preset,selection::sculpt,partInfo);
+    }
+    (void)resolveAppearance(preset,target);
+    validateTints(actor,preset.tints);
+}
+
 void reportIssues(Params& p,const selection::Review& report)
 {
     Value issues;
@@ -91,15 +119,49 @@ void reportIssues(Params& p,const selection::Review& report)
 std::atomic<std::shared_ptr<EditorTools>> active;
 } // namespace
 
+documents::Choice documents::choice(Params& p,bool saving)
+{
+    Value name;
+    if (!p.args[1].GetMember("fileName",&name) || !name.IsString() || !name.GetString())
+        throw std::invalid_argument("Choose a library name.");
+    return {name.GetString(),saving && flag(p.args[1],"overwrite")};
+}
+
+std::string documents::identity(RE::Actor& actor)
+{
+    const auto* npc=actor.GetActorBase();
+    const auto* race=npc ? npc->race : nullptr;
+    const auto* file=race ? race->GetFile(0) : nullptr;
+    if (!file || race->IsDynamicForm() || race->IsDeleted() || !file->IsFormInMod(race->GetFormID()))
+        throw std::invalid_argument("The race has no stable plugin ID.");
+    return editor::lookIdentity(file->GetFilename(),race->GetFormID(),static_cast<std::uint32_t>(npc->GetSex()));
+}
+
+void documents::names(Params& p,const std::vector<std::string>& files)
+{
+    Value array;
+    p.movie->CreateArray(&array);
+    for (const auto& name:files) {
+        Value item;
+        p.movie->CreateString(&item,name.c_str());
+        array.PushBack(item);
+    }
+    p.args[1].SetMember("names",array);
+}
+
 struct EditorTools {
     struct Reviewed {
         Request request;
         menu::PresetOwner owner;
         std::string bytes;
+        // Partial strength depends on the exact appearance that was reviewed.
+        // A player can edit sliders without changing race, sex or actor ID.
+        std::string baseline;
         std::vector<std::string> issues;
     };
     std::optional<Reviewed> reviewed;
     editor::History history;
+    editor::library::Confirmation lookPrompt;
     menu::PresetOwner source;
     bool seeded{},closed{},inCall{};
     std::recursive_mutex gate;
@@ -121,6 +183,13 @@ struct EditorTools {
         out.SetMember("recovery",state.recovery);
         out.SetMember("saved",state.saved);
         out.SetMember("blocked",state.blocked);
+        out.SetMember("compareSupported",true);
+        out.SetMember("hasA",state.hasA);
+        out.SetMember("hasB",state.hasB);
+        out.SetMember("blendSupported",true);
+        out.SetMember("layersSupported",true);
+        out.SetMember("projectsSupported",true);
+        out.SetMember("looksSupported",true);
         setString(p,out,"message",state.blocked && historyNotice ? "History is in memory only. Check the recovery folder." : message);
         p.retVal->SetBoolean(false);
     }
@@ -154,6 +223,9 @@ try {
         return;
     }
     if (refresh) throw std::runtime_error("Wait for the preset update to finish");
+    // Live layers own their captured geometry and validate it in SculptMenu.
+    // Do not apply pending player edits or tear down the viewport on this path.
+    if (op=="layers") return sculptLayerAction(p);
     flushMenu(menu);
     const auto owner=presetOwner();
     auto* player=RE::PlayerCharacter::GetSingleton();
@@ -170,6 +242,7 @@ try {
     const editor::Identity identity{owner.race,owner.sex};
     if (history.identity()!=identity) {
         session.reviewed.reset();
+        session.lookPrompt={};
         history.begin(gameRoot(),identity);
         session.source=owner;
         session.seeded=false;
@@ -177,11 +250,47 @@ try {
     if (op=="checkpoint" && session.seeded && flag(out,"baseline"))
         return session.status(p,"Editor history ready",true);
     if (op=="status" && session.seeded) return session.status(p,"Editor history ready",true);
+    const bool savingLook=op=="saveA" || op=="saveB";
+    const bool loadingLook=op=="loadA" || op=="loadB";
+    if (op=="listLooks" || savingLook || loadingLook) {
+        namespace library=editor::library;
+        constexpr auto kind=library::Kind::look;
+        if (!session.seeded) throw std::runtime_error("Open the comparison tools first.");
+        const auto id=documents::identity(*player);
+        if (op=="listLooks") {
+            auto files=library::list(gameRoot(),kind,id);
+            validate();
+            documents::names(p,files);
+            return session.status(p,"Saved looks");
+        }
+        const auto file=documents::choice(p,savingLook);
+        validate();
+        const auto slot=op=="saveA" || op=="loadA" ? editor::Slot::a : editor::Slot::b;
+        if (savingLook) {
+            const auto result=library::save(gameRoot(),kind,id,file.name,history.look(slot),file.overwrite,&session.lookPrompt);
+            const bool exists=result==library::Save::exists;
+            out.SetMember("exists",exists);
+            return session.status(p,exists ? "This look already exists." : "Look saved.");
+        }
+        auto json=library::load(gameRoot(),kind,id,file.name);
+        validate();
+        auto look=parsePreset(json);
+        validateLook(look,*player,Target{npc->race,owner.sex});
+        validate();
+        history.loadLook(slot,std::move(json));
+        return session.status(p,slot==editor::Slot::a ? "Look loaded into A." : "Look loaded into B.");
+    }
     const auto current=capturePreset(*player,*npc);
     validate();
-    if (!session.seeded || op=="checkpoint" || op=="select") {
+    const bool storing=op=="storeA" || op=="storeB";
+    const bool recalling=op=="recallA" || op=="recallB";
+    if (!session.seeded || op=="checkpoint" || storing || recalling) {
         history.checkpoint(encode(current));
         session.seeded=true;
+    }
+    if (storing) {
+        history.remember(op=="storeA" ? editor::Slot::a : editor::Slot::b);
+        return session.status(p,op=="storeA" ? "Stored appearance A" : "Stored appearance B");
     }
     if (op=="checkpoint" || op=="status")
         return session.status(p,history.status().recovery ? "Previous recovery is waiting. Checkpoint kept in memory." :
@@ -197,6 +306,7 @@ try {
     std::optional<editor::Move> move;
     selection::Review review;
     std::optional<EditorTools::Reviewed> inspected;
+    std::string before;
     if (selective) {
         auto previous=std::exchange(session.reviewed,std::nullopt);
         auto req=request(out,inspect);
@@ -204,14 +314,20 @@ try {
         if (!bytes) throw std::invalid_argument("Cannot read this preset");
         if (!inspect && (!previous || previous->request!=req || previous->owner!=owner || previous->bytes!=*bytes))
             throw std::invalid_argument("Preset or character changed. Review again.");
+        const bool blending=req.blend<100;
+        if (!inspect || blending) before=encode(current);
+        if (!inspect && blending && previous->baseline!=before)
+            throw std::invalid_argument("Appearance changed. Review the blend again.");
         auto incoming=lower(req.path).ends_with(".jslot") ? parsePreset(*bytes) : parseLegacyPreset(*bytes);
+        if (blending) selection::numericSource(incoming);
         auto* data=RE::TESDataHandler::GetSingleton();
         if (!data) throw std::runtime_error("Plugin list unavailable");
         review=selection::review(incoming,req.mask,req.repair,[&](std::string_view plugin) {
             return data->LookupLoadedModByName(plugin) || data->LookupLoadedLightModByName(plugin);
         },[](std::string_view key){return resourcePrefix("textures\\"+std::string(key),4)=="DDS ";});
         try {
-            auto merged=selection::merge(current,incoming,req.mask,partInfo);
+            auto merged=blending ? selection::blend(current,incoming,req.mask,partInfo,req.blend) :
+                selection::merge(current,incoming,req.mask,partInfo);
             if (!merged.skipped.empty() && !req.repair) review.allowed=false;
             for (const auto& skipped:merged.skipped) review.note("Unavailable part: "+skipped);
             next=std::move(merged.preset);
@@ -222,12 +338,13 @@ try {
         if (!review.allowed) {
             reportIssues(p,review);
             if (!inspect) throw std::runtime_error("Selection changed. Review the missing parts.");
+            if (blending) return session.status(p,"Check numeric groups and Sculpt compatibility.");
             return session.status(p,req.repair ? "Choose fewer groups or install the missing files." :
                 "Check dependencies, enable repair or choose fewer groups.");
         }
         if (!inspect && previous->issues!=review.issues)
             throw std::runtime_error("Dependencies changed. Review again.");
-        if (inspect) inspected.emplace(EditorTools::Reviewed{req,owner,std::move(*bytes),review.issues});
+        if (inspect) inspected.emplace(EditorTools::Reviewed{req,owner,std::move(*bytes),std::move(before),review.issues});
         // Do not write an unselected group back through the engine. In
         // particular preserve live OBody keys and non-playable current parts.
         if (!(req.mask&selection::body) || incoming.extra.body.empty()) next.extra.body.clear();
@@ -250,11 +367,16 @@ try {
             return std::ranges::find(current.parts,part)!=current.parts.end();
         });
     } else {
-        if (op!="undo" && op!="redo" && op!="recover") throw std::invalid_argument("Unknown editor command");
-        move=history.prepare(op=="undo" ? editor::Action::undo :
-            op=="redo" ? editor::Action::redo : editor::Action::recover);
+        using editor::Action;
+        if (op=="undo") move=history.prepare(Action::undo);
+        else if (op=="redo") move=history.prepare(Action::redo);
+        else if (op=="recover") move=history.prepare(Action::recover);
+        else if (op=="recallA") move=history.prepare(Action::recallA);
+        else if (op=="recallB") move=history.prepare(Action::recallB);
+        else throw std::invalid_argument("Unknown editor command");
         if (!move) throw std::runtime_error("No matching checkpoint");
         next=parsePreset(move->json);
+        if (move->fromLibrary()) validateLook(next,*player,target);
     }
 
     Appearance forms;
@@ -266,7 +388,9 @@ try {
         auto look=next.extra;
         look.hair=selective && !next.hairColor ? actorLook(*player).hair : next.hairColor;
         staged=characters::prepare(std::move(look),characters::Destination::player);
-        staged.restoreBody=op=="undo" || op=="redo";
+        // A look may come from another character. Apply it like a full
+        // preset and leave unrelated active body owners in place.
+        staged.restoreBody=op=="undo" || op=="redo" || (recalling && !move->fromLibrary());
         checkAssignment(*player,staged);
     } catch (const std::exception& e) {
         if (!inspect) throw;
@@ -283,6 +407,7 @@ try {
 
     describePreset(p,next,forms.parts,true);
     validate();
+    if (selective) history.checkpoint(std::move(before));
     pending.reset();
     entry::cancel();
     applyPlayerPreset(next,forms);
@@ -296,7 +421,9 @@ try {
     const auto applied=presetOwner();
     refresh=menu::PresetTints{applied,std::move(next.tints)};
     setString(p,out,menu::presetStamp,applied.stamp().c_str());
-    if (move) {
+    // A library import can merge external keys. Capture the actual result
+    // for redo, keeping the stored look unchanged for later comparisons.
+    if (move && !move->fromLibrary()) {
         if (!history.commit(*move)) SKSE::log::warn("Stale appearance history response");
     } else {
         try {history.checkpoint(encode(capturePreset(*player,*npc)));}

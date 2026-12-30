@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <set>
 #include <stdexcept>
+#include <utility>
 
 namespace orm::selection {
 namespace {
@@ -161,6 +163,76 @@ bool copySlots(std::vector<Row>& dest,const std::vector<Row>& source,Key key)
     return copied;
 }
 
+float interpolate(float from,float to,float amount,float minimum,float maximum)
+{
+    if (!(from>=minimum && from<=maximum && to>=minimum && to<=maximum))
+        throw std::invalid_argument("Value outside the supported blend range");
+    return std::lerp(from,to,amount);
+}
+
+void blendBody(Preset& values,const Preset& current,const Preset& incoming,float amount)
+{
+    if (incoming.weight) {
+        if (!current.weight) throw std::invalid_argument("Missing current body weight");
+        values.weight=interpolate(*current.weight,*incoming.weight,amount,0,100);
+    }
+    if (incoming.extra.body.empty()) return;
+    // The body store replaces each imported owner's entire group. Preserve
+    // other rows for that owner, including zero-valued OBody markers, and
+    // update existing keys in place so their registration order is stable.
+    auto& rows=values.extra.body;
+    rows=current.extra.body;
+    values.bodyRegistrationOrder=true;
+    for (const auto& [name,keys]:incoming.extra.body) {
+        if (keys.empty()) throw std::invalid_argument("Body morph lacks an owner");
+        auto& dest=rows[name];
+        if (rows.size()>8192) throw std::invalid_argument("Too many blended body morphs");
+        const auto update=[&](const std::string& owner,float value) {
+            auto& weight=dest[owner];
+            if (dest.size()>4096) throw std::invalid_argument("Too many blended body owners");
+            weight=interpolate(weight,value,amount,-10000,10000);
+        };
+        // Match characters::prepareBody for legacy files. A repaired file
+        // already carries the resolved registration order.
+        if (incoming.bodyRegistrationOrder) keys.inOrder(update);
+        else for (const auto& [owner,value]:keys) update(owner,value);
+    }
+}
+
+void blendSculpt(AppearanceData& values,const AppearanceData& current,
+    const AppearanceData& incoming,float amount)
+{
+    if (std::ranges::none_of(incoming.sculpt,[](const auto& row){return !row.second.offsets.empty();}))
+        return;
+    values.sculpt=current.sculpt;
+    std::map<std::string,SculptHost*> hosts;
+    for (auto& [path,host]:values.sculpt) {
+        if (!hosts.emplace(orm::face::pathKey(path),&host).second)
+            throw std::invalid_argument("Ambiguous current Sculpt host "+path);
+    }
+    std::set<std::string> seen;
+    for (const auto& [path,source]:incoming.sculpt) {
+        const auto key=orm::face::pathKey(path);
+        if (key.empty() || !seen.insert(key).second)
+            throw std::invalid_argument("Ambiguous Sculpt host "+path);
+        if (source.offsets.empty()) continue;
+        const auto found=hosts.find(key);
+        auto& dest=found==hosts.end() ? values.sculpt[path] : *found->second;
+        if (values.sculpt.size()>256) throw std::invalid_argument("Too many blended Sculpt hosts");
+        if (!source.vertices || (dest.vertices && dest.vertices!=source.vertices))
+            throw std::invalid_argument("Missing or incompatible Sculpt vertex count for "+path);
+        dest.vertices=source.vertices;
+        // Sparse edits leave unmentioned vertices alone. merge checks the
+        // resulting indices and vertex counts against the actual live TRI.
+        for (const auto& [index,to]:source.offsets) {
+            auto& from=dest.offsets[index];
+            from.x=interpolate(from.x,to.x,amount,-10000,10000);
+            from.y=interpolate(from.y,to.y,amount,-10000,10000);
+            from.z=interpolate(from.z,to.z,amount,-10000,10000);
+        }
+    }
+}
+
 } // namespace
 
 Result merge(const Preset& current,const Preset& incoming,std::uint32_t mask,const Resolver& resolve)
@@ -221,6 +293,41 @@ Result merge(const Preset& current,const Preset& incoming,std::uint32_t mask,con
     }
     if (!copied) throw std::invalid_argument("Preset contains no available data for this selection");
     return result;
+}
+
+void numericSource(Preset& incoming)
+{
+    Preset values;
+    values.morphs=std::move(incoming.morphs);
+    if (values.morphs.size()==morphGroups.size()) values.morphs.pop_back();
+    values.weight=incoming.weight;
+    values.extra.body=std::move(incoming.extra.body);
+    values.bodyRegistrationOrder=incoming.bodyRegistrationOrder;
+    values.extra.sculpt=std::move(incoming.extra.sculpt);
+    incoming=std::move(values);
+}
+
+Result blend(const Preset& current,const Preset& incoming,std::uint32_t mask,
+    const Resolver& resolve,std::uint32_t percent)
+{
+    if (!mask || (mask&~blendMask)) throw std::invalid_argument("Choose only numeric preset groups to blend");
+    if (!percent || percent>=100) throw std::invalid_argument("Partial strength must be 1 to 99 percent");
+    const float amount=static_cast<float>(percent)/100.F;
+    // Build a numeric projection even if the caller supplied a full preset.
+    // A custom slider can be a preset index or a head part selection.
+    Preset values;
+    if (mask&(face|eyes|nose|lips)) {
+        if (incoming.morphs.size()>morphGroups.size()) throw std::invalid_argument("Too many native face values");
+        values.morphs=incoming.morphs;
+        for (std::size_t i=0;i<values.morphs.size();++i) {
+            if (!(morphGroups[i]&mask)) continue;
+            if (i>=current.morphs.size()) throw std::invalid_argument("Incomplete player face capture");
+            values.morphs[i]=interpolate(current.morphs[i],values.morphs[i],amount,-10,10);
+        }
+    }
+    if (mask&body) blendBody(values,current,incoming,amount);
+    if (mask&sculpt) blendSculpt(values.extra,current.extra,incoming.extra,amount);
+    return merge(current,values,mask,resolve);
 }
 
 } // namespace orm::selection

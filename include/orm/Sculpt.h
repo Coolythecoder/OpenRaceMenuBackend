@@ -5,9 +5,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <span>
+#include <string>
+#include <string_view>
 
 namespace orm::sculpt {
 
@@ -125,12 +128,25 @@ struct Activity {
     std::uint64_t geometry{}, masks{}, mirrored{}, backwards{}, forwards{};
 };
 
+// Only an explicit project carries separate layers across sessions. The
+// mesh remains the visible composite for drawing, export and co-saves.
+struct Layer {
+    Index id{1};
+    bool visible{true};
+    Index opacity{100};
+    bool operator==(const Layer&) const=default;
+};
+enum class LayerOp { add, select, visible, opacity, remove };
+enum class LayerResult { invalid, unchanged, changed };
+
 class Editor {
 public:
     static constexpr int limit = 512;
     static constexpr Index maxMeshes = 256;
     static constexpr Index maxPoints = 1'000'000;
     static constexpr Index maxTriangles = 2'000'000;
+    static constexpr Index maxLayers = 8;
+    static constexpr std::size_t maxProjectBytes = 64U*1024U*1024U;
     using Result = std::optional<Action>;
 
     explicit Editor(Settings settings = {});
@@ -148,6 +164,16 @@ public:
     [[nodiscard]] Gesture gesture() const {return gesture_;}
     [[nodiscard]] std::optional<Hit> hover() const {return hover_;}
     [[nodiscard]] std::optional<Hit> pick(Point screen, bool editableOnly = true) const;
+
+    [[nodiscard]] std::span<const Layer> layers() const {return layers_;}
+    [[nodiscard]] Index activeLayer() const {return activeLayer_;}
+    [[nodiscard]] bool layerEditable() const;
+    [[nodiscard]] LayerResult modifyLayer(LayerOp op, Index index=0, Index value=0);
+    [[nodiscard]] std::string saveProject() const;
+    // A live caller supplies its normal synchronous publication path. An
+    // unsuccessful compare rolls the mesh back without losing stroke undo.
+    // Without a callback, validated project changes remain pending.
+    void loadProject(std::string_view bytes,const std::function<bool()>& publish={});
 
     bool configure(Index mesh, bool visible, bool locked, bool wire, Index rgb);
     bool select(Index tool);
@@ -196,9 +222,30 @@ private:
     std::vector<Handle> affected(const Hit& hit) const;
     bool paint(const Hit& hit);
     void move(Point screen);
-    void start(Index mesh);
+    void start(Index mesh,bool geometry);
     Result commit(Kind kind);
     void apply(const Change& c, bool after);
+
+    struct Shape {
+        std::vector<Vec3> points;
+        std::vector<bool> original;
+    };
+    struct Contribution {
+        std::vector<std::array<double,3>> offsets;
+        std::vector<bool> replaced;
+    };
+    struct LayerPart {
+        Shape base;
+        Shape opening;
+        std::map<Index,Contribution> edits; // keyed by stable layer id
+    };
+    [[nodiscard]] Contribution freeze(const LayerPart& part,const Mesh& mesh) const;
+    static bool composite(Shape& out,const LayerPart& part,const Mesh& mesh,
+        std::span<const Layer> layers,Index active=0,const Contribution* draft=nullptr);
+    bool compose(Index changed,std::span<const Layer> layers);
+    std::map<Index,LayerPart> layerParts_;
+    std::vector<Layer> layers_{Layer{}};
+    Index activeLayer_{},lastLayerId_{1};
 
     Settings settings_;
     std::vector<Mesh> meshes_;

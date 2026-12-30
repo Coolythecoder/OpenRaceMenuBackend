@@ -1,12 +1,15 @@
 #include "orm/Preset.h"
 #include "orm/EditorHistory.h"
+#include "orm/EditorLibrary.h"
 #include "orm/PresetRepair.h"
 #include "orm/Characters.h"
 #include "ReplayInput.h"
 #include "orm/PresetFiles.h"
 #include "PresetDocument.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -67,6 +70,92 @@ void replayBody(const std::filesystem::path& path)
     const auto player=store.snapshot(20);
     if (player.morphs.empty()) throw std::runtime_error("No player body registrations");
     checkBody(player);
+}
+
+struct BlendCounts {
+    std::size_t samples{},eligible{},faces{},channels{},weights{},bodyValues{};
+};
+
+// Keep the donor's real values, including short legacy arrays and explicit
+// zeros. Only the current character is synthetic. No live forms are needed.
+void checkBlend(const orm::Preset& current,const orm::Preset& donor,BlendCounts& counts,
+    const std::filesystem::path& root)
+{
+    namespace s=orm::selection;
+    ++counts.samples;
+    auto source=donor;
+    s::numericSource(source);
+    constexpr auto mask=s::face|s::nose|s::eyes|s::lips|s::body;
+    const auto report=s::review(source,mask,false,[](auto){return true;},[](auto){return false;});
+    if (!report.allowed || !report.issues.empty() || !source.parts.empty() || !source.presets.empty() ||
+        !source.extra.custom.empty() || !source.tints.empty() || source.hairColor)
+        throw std::runtime_error("Non-numeric data reached blend review");
+    const auto n=std::min<std::size_t>(18,donor.morphs.size());
+    if (!n && !donor.weight && donor.extra.body.empty()) {
+        try {(void)s::blend(current,source,mask,{},50);}
+        catch (const std::invalid_argument&) {return;}
+        throw std::runtime_error("Accepted a blend with no numeric channels");
+    }
+    const auto mixed=s::blend(current,source,mask,{},50).preset;
+    const auto midpoint=[](float from,float to,float result) {
+        const double expected=(static_cast<double>(from)+to)*0.5;
+        if (!(std::abs(result-expected)<=1e-6*std::max(1.0,std::abs(expected))))
+            throw std::runtime_error("Blend did not reach the numeric midpoint");
+    };
+    auto expected=current;
+    for (std::size_t i=0;i<n;++i) {
+        midpoint(current.morphs.at(i),donor.morphs[i],mixed.morphs.at(i));
+        expected.morphs[i]=mixed.morphs[i];
+    }
+    if (donor.weight) {
+        midpoint(current.weight.value(),*donor.weight,mixed.weight.value());
+        expected.weight=mixed.weight;
+        ++counts.weights;
+    }
+    // Validate each case-insensitive owner independently from registration
+    // order. Absent donor rows and zero markers must survive the blend.
+    for (const auto& [name,keys]:donor.extra.body) {
+        for (const auto& [key,to]:keys) {
+            auto& from=expected.extra.body[name][key];
+            const auto value=mixed.extra.body.at(name).at(key);
+            midpoint(from,to,value);
+            from=value;
+            ++counts.bodyValues;
+        }
+    }
+    if (expected.extra.body.size()!=mixed.extra.body.size()) throw std::runtime_error("Blend lost a body row");
+    for (const auto& [name,keys]:expected.extra.body) {
+        const auto& actual=mixed.extra.body.at(name);
+        if (keys.size()!=actual.size()) throw std::runtime_error("Blend lost a body owner");
+        for (const auto& [owner,value]:keys)
+            if (actual.at(owner)!=value) throw std::runtime_error("Blend changed an unrelated owner");
+    }
+    expected.extra.body=mixed.extra.body;
+    const auto output=orm::serializePreset(mixed,1,1);
+    if (output!=orm::serializePreset(expected,1,1) ||
+        openrm::presets::ParseDocument(output).hairColor!=current.hairColor)
+        throw std::runtime_error("Blend changed unrelated appearance data");
+    // Exercise reusable slots on real morph data, keeping every test
+    // document in this process's disposable Data directory.
+    namespace ed=orm::editor;
+    namespace lib=orm::editor::library;
+    const auto owner=ed::lookIdentity("Skyrim.esm",0x13746,1);
+    const auto name="Blended look "+std::to_string(counts.samples);
+    ed::History saved,reopened;
+    saved.begin(root,{0x13746,1});
+    saved.checkpoint(output);
+    saved.remember(ed::Slot::a);
+    if (lib::save(root,lib::Kind::look,owner,name,saved.look(ed::Slot::a),false)!=lib::Save::written ||
+        !saved.finish()) throw std::runtime_error("Could not save A");
+    reopened.begin(root,{0x13746,1});
+    reopened.checkpoint(orm::serializePreset(current,1,1));
+    reopened.loadLook(ed::Slot::b,lib::load(root,lib::Kind::look,owner,name));
+    auto recall=reopened.prepare(ed::Action::recallB);
+    if (!recall || !recall->fromLibrary() || recall->json!=output || reopened.status().undo ||
+        !reopened.finish()) throw std::runtime_error("A/B file changed appearance values");
+    ++counts.eligible;
+    if (n) ++counts.faces;
+    counts.channels+=n;
 }
 
 struct Scratch {
@@ -162,6 +251,12 @@ try {
     if (!undo || undo->json!=file || !reopened.commit(*undo) ||
         !reopened.status().redo || !reopened.finish() || orm::readPresetFile(scratch.root,path)!=file)
         throw std::runtime_error("Undo did not return to the original or rewrote a preset");
+    auto current=loaded;
+    current.weight=37.5F;
+    current.morphs.assign(19,0.375F);
+    current.morphs[18]=0;
+    BlendCounts counts;
+    if (argc==1) checkBlend(current,loaded,counts,scratch.root);
     // Additional reference .jslot files can be checked locally without being
     // included in the test suite or modified on disk.
     for (int i = 1; i < argc; ++i) {
@@ -172,6 +267,7 @@ try {
         const std::string bytes(std::istreambuf_iterator<char>(stream), {});
         const auto original = openrm::presets::ParseDocument(bytes);
         const auto parsed = orm::parsePreset(bytes);
+        checkBlend(current,parsed,counts,scratch.root);
         (void)checkEdits(parsed);
         const auto exported = orm::serializePreset(parsed, 0x01070680, 0x02030010);
         const auto result = openrm::presets::ParseDocument(exported);
@@ -186,6 +282,10 @@ try {
         }
         std::cout << "Round trip passed for " << argv[i] << '\n';
     }
+    std::cout<<"Saved-look reload and 50% blend passed for "<<counts.eligible<<"/"<<counts.samples
+        <<(argc==1 ? " generated" : " reference")<<" presets, "<<counts.faces<<" with native morphs ("
+        <<counts.channels<<" values), "<<counts.weights<<" weights, "<<counts.bodyValues
+        <<" body values, "<<counts.samples-counts.eligible<<" without eligible data\n";
     return 0;
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

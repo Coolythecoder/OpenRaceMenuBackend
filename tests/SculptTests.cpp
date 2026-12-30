@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -36,6 +37,288 @@ Editor::Result stroke(Editor& e,Tool tool,Point start,Point end)
     return e.end(Gesture::paint);
 }
 bool near(float a,float b) {return std::abs(a-b) < 0.0001F;}
+bool refused(auto&& operation)
+{
+    try {operation();}
+    catch (const std::runtime_error& error) {return *error.what()!=0;}
+    return false;
+}
+
+bool projects()
+{
+    using enum LayerResult;
+    auto face=grid(),extra=grid();
+    face.name="Face";
+    face.model="Actors/Face.nif";
+    face.points[12].y=.125F;
+    face.part=0x01001234;
+    const SculptHost saved{0,{{1,{1.e-10F,0,0}},{12,{0,.125F,0}}}};
+    extra.host="Eyes.tri";
+    extra.name="Eyes";
+    extra.primary=false;
+    for (auto& p:extra.points) p.x+=10;
+    Editor source;
+    if (!source.add(face,&saved) || !source.add(extra) || !source.clear(0) ||
+        source.modifyLayer(LayerOp::opacity,0,50)!=changed || source.modifyLayer(LayerOp::add)!=changed)
+        return false;
+    auto hidden=extra.points;
+    hidden[8].x+=.5F;
+    if (!source.importMesh(1,hidden) || source.modifyLayer(LayerOp::visible,1,0)!=changed ||
+        source.modifyLayer(LayerOp::add)!=changed || !source.configure(1,false,true,false,0)) return false;
+    source.frame();
+    const auto middle=point(source,source.meshes()[0].surface.points[12]);
+    auto edited=source.meshes()[0].surface.points;
+    edited[6].z+=.175433F;
+    if (!stroke(source,Tool::mask,middle,middle) || !source.meshes()[0].masked[12] ||
+        !source.importMesh(0,edited)) return false;
+    // The last stroke hasn't been frozen by a layer switch. Saving must
+    // include it without consuming history or invalidating a publication.
+    auto prepared=source.prepare();
+    const auto data=source.saveProject();
+    AppearanceData live;
+    live.sculpt.emplace(face.host,saved);
+    if (data.empty() || data.size()>Editor::maxProjectBytes || data!=source.saveProject() ||
+        !source.publish(prepared,live) || source.actions()!=2 || source.position()!=1 ||
+        source.undo()!=0 || source.saveProject()==data || source.redo()!=1 ||
+        source.saveProject()!=data || live.sculpt.size()!=1) return false;
+    // A load-order change and different part enumeration must not attach
+    // an edit to the wrong part. Restore the original tiny offsets too.
+    auto remapped=face;
+    remapped.part=0x11001234;
+    remapped.host="meshes\\ACTORS\\face.TRI";
+    remapped.model="Meshes\\Actors\\FACE.NIF";
+    Editor resumed;
+    if (!resumed.add(extra) || !resumed.add(remapped,&saved)) return false;
+    AppearanceData look;
+    look.sculpt.emplace(face.host,saved);
+    resumed.loadProject(data,[&] {
+        auto batch=resumed.prepare();
+        return resumed.publish(batch,look);
+    });
+    if (resumed.pending() || resumed.actions() || resumed.position()!=-1 || resumed.activeLayer()!=2 ||
+        !resumed.layerEditable() || resumed.layers().size()!=3 || resumed.layers()[1].visible ||
+        resumed.layers()[0].opacity!=50 || resumed.meshes()[0].surface.visible ||
+        !resumed.meshes()[0].surface.locked || !resumed.meshes()[1].masked[12] ||
+        resumed.meshes()[1].surface.points!=edited || resumed.saveProject()!=data ||
+        look.sculpt.at(remapped.host)!=live.sculpt.at(face.host)) return false;
+    if (resumed.modifyLayer(LayerOp::visible,1,1)!=changed || resumed.meshes()[0].surface.points!=hidden ||
+        resumed.modifyLayer(LayerOp::visible,2,0)!=changed || resumed.layerEditable() ||
+        resumed.modifyLayer(LayerOp::visible,0,0)!=changed || resumed.meshes()[1].offsets()!=saved ||
+        resumed.modifyLayer(LayerOp::add)!=changed || resumed.layers().back().id!=4) return false;
+    auto later=face.points;
+    later[2].x+=1;
+    if (!resumed.importMesh(1,later) || resumed.undo()!=-1 || resumed.meshes()[1].offsets()!=saved) return false;
+
+    // Reopen with the co-save's baked shape, including a legacy .jslot
+    // rounding difference. Repeated loads never double the displacement.
+    auto baked=face;
+    baked.points=edited;
+    auto rounded=live.sculpt.at(face.host);
+    rounded.offsets.at(6).z=std::round(rounded.offsets.at(6).z*10000.F)/10000.F;
+    Editor reopened;
+    if (!reopened.add(baked,&rounded) || !reopened.add(extra)) return false;
+    for (int pass=0;pass<3;++pass) {
+        reopened.loadProject(data);
+        if (!reopened.pending() || reopened.meshes()[0].surface.points!=edited ||
+            reopened.saveProject()!=data || reopened.actions()) return false;
+        if (!reopened.importMesh(0,later)) return false;
+    }
+    // A different Sculpt shape can be intentionally replaced as long as
+    // the underlying face and its topology still match.
+    auto different=face;
+    different.points[12].y=.7F;
+    const SculptHost differentOffsets{25,{{12,{0,.7F,0}}}};
+    Editor replace;
+    if (!replace.add(different,&differentOffsets) || !replace.add(extra)) return false;
+    replace.loadProject(data);
+    return replace.saveProject()==data;
+}
+
+bool projectSafety()
+{
+    static_assert(Editor::maxProjectBytes==64U*1024U*1024U);
+    Editor empty;
+    if (!refused([&]{(void)empty.saveProject();})) return false;
+    auto face=grid(),extra=grid();
+    extra.host="Other.tri";
+    auto points=face.points;
+    points[3].x+=.15F;
+    Editor source;
+    if (!source.add(face) || !source.add(extra) || !source.importMesh(0,points) ||
+        !source.importMesh(1,points)) return false;
+    const auto data=source.saveProject();
+    for (int scenario=0;scenario<7;++scenario) {
+        auto other=extra;
+        if (scenario==0) other.points[14].x+=.002F; // unrelated vertex on same host
+        if (scenario==1) std::swap(other.triangles[0][0],other.triangles[0][1]);
+        if (scenario==2) other.model="Other.nif";
+        if (scenario==3) other.name="Other";
+        if (scenario==4) other.basis.x.x=2;
+        if (scenario==5) other.host="Unrelated.tri";
+        if (scenario==6) other.primary=false;
+        Editor target;
+        if (!target.add(face) || !target.add(other)) return false;
+        const auto before=target.saveProject();
+        if (!refused([&]{target.loadProject(data);}) || target.saveProject()!=before || target.pending())
+            return false;
+    }
+    Editor target;
+    points[5].z-=.25F;
+    if (!target.add(face) || !target.add(extra) || !target.importMesh(0,points)) return false;
+    const auto before=target.saveProject();
+    const auto revision=target.meshes()[0].revision;
+    auto priorBatch=target.prepare();
+    AppearanceData external;
+    external.sculpt.emplace(extra.host,SculptHost{25,{{1,{0,1,0}}}});
+    const auto untouched=external;
+    if (!refused([&]{target.loadProject(data,[&] {
+            auto staged=target.prepare();
+            return target.publish(staged,external);
+        });}) || external!=untouched || target.meshes()[0].revision!=revision ||
+        !refused([&]{target.loadProject(data,[]()->bool {throw std::runtime_error("stale");});}) ||
+        target.saveProject()!=before || target.actions()!=1 || target.position()!=0 ||
+        !target.publish(priorBatch,external) || external.sculpt.at(extra.host)!=untouched.sculpt.at(extra.host))
+        return false;
+    // Exercise validation behind the corruption check as well as bad input.
+    const auto reject=[&](std::string bytes) {
+        return refused([&]{target.loadProject(bytes);}) && !target.pending() &&
+            target.saveProject()==before && target.actions()==1;
+    };
+    if (!reject({}) || !reject(data+"x") || !reject(data.substr(0,data.size()-1))) return false;
+    auto checked=[&](std::string bytes) {
+        std::uint32_t hash=2166136261U;
+        for (std::size_t i=0;i<bytes.size()-sizeof(hash);++i)
+            hash=(hash^static_cast<unsigned char>(bytes[i]))*16777619U;
+        std::memcpy(bytes.data()+bytes.size()-sizeof(hash),&hash,sizeof(hash));
+        return reject(std::move(bytes));
+    };
+    auto malformed=data;
+    malformed[12]=1; // active index past the only layer
+    if (!checked(malformed)) return false;
+    malformed=data;
+    malformed[25]=101; // opacity
+    if (!checked(malformed)) return false;
+    malformed=data;
+    const double nan=std::numeric_limits<double>::quiet_NaN();
+    std::memcpy(malformed.data()+malformed.size()-sizeof(Index)-sizeof(nan),&nan,sizeof(nan));
+    if (!checked(malformed) || !checked(data+"x") || !checked(data.substr(0,data.size()/2))) return false;
+    target.frame();
+    if (!target.begin(Gesture::pan,point(target,{})) || !refused([&]{(void)target.saveProject();}) ||
+        !refused([&]{target.loadProject(data);})) return false;
+    target.end(Gesture::pan);
+    return target.undo()==-1 && target.meshes()[0].surface.points==face.points;
+}
+
+bool layers()
+{
+    using enum LayerResult;
+    Editor e;
+    const auto face=grid();
+    if (!e.add(face) || e.layers().size()!=1 || e.activeLayer()!=0 || !e.layerEditable() ||
+        e.modifyLayer(LayerOp::remove)!=invalid || e.modifyLayer(LayerOp::select,1)!=invalid ||
+        e.modifyLayer(LayerOp::visible,0,2)!=invalid || e.modifyLayer(LayerOp::opacity,0,101)!=invalid) return false;
+    e.frame();
+    const auto center=point(e,{});
+    if (!e.begin(Gesture::paint,center) || e.modifyLayer(LayerOp::add)!=invalid ||
+        !e.end(Gesture::paint)) return false;
+    const auto brushed=e.meshes()[0].surface.points;
+    if (brushed==face.points || e.modifyLayer(LayerOp::select,0)!=unchanged || e.actions()!=1 ||
+        e.modifyLayer(LayerOp::visible,0,0)!=changed || e.meshes()[0].surface.points!=face.points ||
+        e.layerEditable() || e.begin(Gesture::paint,center) || e.importMesh(0,brushed) || e.clear(0) ||
+        e.actions() || e.redo()!=-1 || e.undo()!=-1) return false;
+    if (!stroke(e,Tool::mask,center,center) || !e.meshes()[0].masked[12] ||
+        e.modifyLayer(LayerOp::visible,0,1)!=changed || e.meshes()[0].surface.points!=brushed ||
+        !e.meshes()[0].masked[12] || !e.clear(0,true)) return false;
+    if (e.modifyLayer(LayerOp::add)!=changed || e.activeLayer()!=1 || e.actions() ||
+        e.position()!=-1 || e.meshes()[0].surface.points!=brushed) return false;
+    auto both=brushed;
+    both[12].x+=4;
+    if (!e.importMesh(0,both) || e.undo()!=-1 || e.meshes()[0].surface.points!=brushed ||
+        e.redo()!=0 || e.meshes()[0].surface.points!=both || e.modifyLayer(LayerOp::visible,0,0)!=changed)
+        return false;
+    auto top=face.points;
+    top[12].x+=4;
+    if (e.meshes()[0].surface.points!=top || e.modifyLayer(LayerOp::opacity,1,25)!=changed ||
+        e.layerEditable() || e.clear(0) || e.canImport(0,both)) return false;
+    auto quarter=face.points;
+    quarter[12].x+=1;
+    if (e.meshes()[0].surface.points!=quarter) return false;
+    AppearanceData exported,live;
+    e.write(exported);
+    auto batch=e.prepare();
+    if (!e.publish(batch,live) || exported!=live || live.sculpt.at(face.host)!=SculptHost{25,{{12,{1,0,0}}}} ||
+        parseAppearance(serializeAppearance(live))!=live) return false;
+    // Only the visible result survives closing and recapturing the head.
+    Editor reopened;
+    auto visible=face;
+    visible.points=quarter;
+    if (!reopened.add(visible,&live.sculpt.at(face.host)) || reopened.layers().size()!=1 ||
+        reopened.modifyLayer(LayerOp::visible,0,0)!=changed || reopened.meshes()[0].surface.points!=quarter)
+        return false;
+    for (int i=0;i<100;++i) {
+        if (e.modifyLayer(LayerOp::opacity,1,0)!=changed || e.meshes()[0].surface.points!=face.points ||
+            e.modifyLayer(LayerOp::opacity,1,100)!=changed || e.meshes()[0].surface.points!=top) return false;
+    }
+    if (e.modifyLayer(LayerOp::visible,0,1)!=changed || e.meshes()[0].surface.points!=both ||
+        e.modifyLayer(LayerOp::select,0)!=changed || !e.layerEditable()) return false;
+    // An undone stroke must not reappear when switching away and back.
+    if (!e.importMesh(0,face.points) || e.undo()!=-1 || e.modifyLayer(LayerOp::select,1)!=changed ||
+        e.redo()!=-1 || e.modifyLayer(LayerOp::remove,0)!=changed || e.activeLayer()!=0 ||
+        e.layers().front().id!=2 || e.meshes()[0].surface.points!=top) return false;
+    while (e.layers().size()<Editor::maxLayers)
+        if (e.modifyLayer(LayerOp::add)!=changed) return false;
+    return e.modifyLayer(LayerOp::add)==invalid && e.activeLayer()==Editor::maxLayers-1 &&
+        e.modifyLayer(LayerOp::remove,e.activeLayer())==changed && e.activeLayer()==Editor::maxLayers-2;
+}
+
+bool layerSafety()
+{
+    using enum LayerResult;
+    {
+        Editor blend;
+        auto surface=grid();
+        if (!blend.add(surface)) return false;
+        surface.points[7].y=799;
+        if (!blend.importMesh(0,surface.points) || blend.modifyLayer(LayerOp::opacity,0,33)!=changed ||
+            blend.modifyLayer(LayerOp::add)!=changed || !blend.clear(0) ||
+            blend.modifyLayer(LayerOp::visible,1,0)!=changed ||
+            blend.modifyLayer(LayerOp::visible,1,1)!=changed ||
+            !blend.meshes()[0].offsets().offsets.empty()) return false;
+    }
+    Editor e;
+    const SculptHost saved{0,{{1,{1.e-10F,0,0}},{12,{0,.25F,0}}}};
+    auto face=grid(),other=grid();
+    other.host="Other.tri";
+    face.points[12].y=.25F;
+    if (!e.add(face,&saved) || !e.add(other) || !e.clear(0) ||
+        e.modifyLayer(LayerOp::visible,0,0)!=changed || e.meshes()[0].offsets()!=saved ||
+        e.modifyLayer(LayerOp::visible,0,1)!=changed || !e.meshes()[0].offsets().offsets.empty() ||
+        e.modifyLayer(LayerOp::add)!=changed || e.modifyLayer(LayerOp::remove,0)!=changed ||
+        e.meshes()[0].offsets()!=saved) return false;
+    auto first=face.points,second=other.points;
+    first[3].y=1;
+    second[3].y=800;
+    if (!e.importMesh(0,first) || !e.importMesh(1,second) || e.modifyLayer(LayerOp::add)!=changed) return false;
+    first[3].y=2;
+    second[3].y=-800;
+    if (!e.importMesh(0,first) || !e.importMesh(1,second)) return false;
+    // The second host alone would reach -1600. Neither host may change.
+    if (e.modifyLayer(LayerOp::visible,0,0)!=invalid || e.modifyLayer(LayerOp::remove,0)!=invalid ||
+        e.layers().size()!=2 || !e.layers()[0].visible || e.actions()!=2 ||
+        e.meshes()[0].surface.points!=first || e.meshes()[1].surface.points!=second) return false;
+    AppearanceData live;
+    live.sculpt.emplace(face.host,saved);
+    auto stale=e.prepare();
+    if (e.modifyLayer(LayerOp::visible,1,0)!=changed || e.publish(stale,live)) return false;
+    auto batch=e.prepare();
+    if (!e.publish(batch,live) || e.pending()) return false;
+    if (e.modifyLayer(LayerOp::visible,1,1)!=changed || !e.pending()) return false;
+    live.sculpt.at(other.host).offsets[3].y=12;
+    const auto external=live;
+    auto conflicting=e.prepare();
+    return !e.publish(conflicting,live) && live==external;
+}
+
 bool publication()
 {
     auto first=grid(),second=grid();
@@ -447,6 +730,10 @@ bool testOrbit()
 
 int main()
 try {
+    if (!projects()) return 66;
+    if (!projectSafety()) return 67;
+    if (!layers()) return 64;
+    if (!layerSafety()) return 65;
     if (!testAsymmetricMirror()) return 52;
     for (const auto tool : {Tool::inflate,Tool::deflate,Tool::move,Tool::smooth}) {
         for (const auto shape : {NoseShape::neutral,NoseShape::uneven,NoseShape::crowded,NoseShape::savedEdit,NoseShape::morph}) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "orm/EditorHistory.h"
+#include "orm/EditorLibrary.h"
 #include "orm/Cosave.h"
 #include "orm/Preset.h"
 
@@ -103,6 +104,86 @@ void transactions()
     check(old && !h.commit(*old) && h.finish() && fs::is_empty(f.folder),"Old move accepted or file leaked");
 }
 
+void comparisons()
+{
+    Fixture f;
+    History h;
+    const auto a=snapshot(10),b=snapshot(45),c=snapshot(90);
+    rejects([&]{h.remember(Slot::a);});
+    h.begin(f.root,player);
+    h.checkpoint(a);
+    check(!h.status().hasA && !h.status().hasB && !h.prepare(Action::recallA),"Empty comparison slots");
+    h.remember(Slot::a);
+    check(h.status().hasA && !h.status().hasB && !fs::exists(f.folder),"Pinning baseline wrote a preset");
+    h.checkpoint(b);
+    h.remember(Slot::b);
+    auto first=h.prepare(Action::recallA);
+    check(first && first->json==a && h.commit(*first) && h.status().undo==2,"Could not apply A");
+    auto undo=h.prepare(Action::undo);
+    check(undo && undo->json==b && h.commit(*undo),"A/B recall lost the previous appearance");
+    auto same=h.prepare(Action::recallB);
+    check(same && h.commit(*same) && h.status().redo==1 && h.status().undo==1,"Identical recall lost redo");
+    auto stale=h.prepare(Action::recallA);
+    h.remember(Slot::a);
+    check(stale && !h.commit(*stale),"Replaced comparison was still applicable");
+    h.checkpoint(c);
+    h.remember(Slot::a);
+    for (int i=0;i<40;++i) h.checkpoint(snapshot(i));
+    auto evicted=h.prepare(Action::recallB);
+    check(evicted && evicted->json==b && h.commit(*evicted),"Comparison was evicted with history");
+    auto replacement=h.prepare(Action::recallA);
+    check(replacement && replacement->json==c && h.commit(*replacement),"Slot overwrite affected other slot");
+    h.begin(f.root,{53,1});
+    h.checkpoint(a);
+    check(!h.status().hasA && !h.status().hasB && !h.prepare(Action::recallB),"Comparisons crossed races");
+    h.remember(Slot::b);
+    check(h.finish() && !h.status().hasB && !fs::exists(f.draft),"Comparison leaked on exit");
+}
+
+void savedLooks()
+{
+    Fixture f;
+    History h;
+    namespace files=orm::editor::library;
+    using enum files::Kind;
+    const auto owner=lookIdentity("Skyrim.esm",52,1);
+    check(owner=="skyrim.esm|000034/1" && lookIdentity("SKYRIM.ESM",0x15000034,1)==owner,
+        "Regular race identity depends on plugin order");
+    check(lookIdentity("Elf.esp",0xFE123123,0)==lookIdentity("elf.ESP",0xFE456123,0) &&
+        lookIdentity("Elf.esp",0xFE123123,0)!=lookIdentity("Elf.esp",0xFE123123,1),
+        "Light race identity lost sex or depended on load order");
+    rejects([]{lookIdentity("Foo.esp",0xFF000123,0);});
+    rejects([]{lookIdentity("Foo.esp",1,2);});
+    const auto a=snapshot(10),b=snapshot(45),c=snapshot(90);
+    rejects([&]{h.loadLook(Slot::a,a);});
+    h.begin(f.root,player);
+    h.checkpoint(a);
+    rejects([&]{(void)h.look(Slot::a);});
+    h.remember(Slot::a);
+    h.checkpoint(b);
+    check(files::save(f.root,look,owner,"Example",h.look(Slot::a),false)==files::Save::written,
+        "Saving A picked up live B");
+    check(h.finish() && !fs::exists(f.draft),"A saved look retained the recovery file");
+    h.begin(f.root,player);
+    h.checkpoint(c);
+    h.remember(Slot::a);
+    h.loadLook(Slot::b,files::load(f.root,look,owner,"Example"));
+    check(h.look(Slot::a)==c && h.look(Slot::b)==a && !h.status().undo && !fs::exists(f.draft),
+        "Loading a look changed appearance or overwrote the other slot");
+    auto saved=h.prepare(Action::recallB);
+    rejects([&]{h.loadLook(Slot::b,"{}");});
+    check(saved && saved->fromLibrary() && saved->json==a && h.commit(*saved),
+        "Invalid look displaced a good slot");
+    auto undo=h.prepare(Action::undo);
+    check(undo && undo->json==c && !undo->fromLibrary() && h.commit(*undo),"Saved look undo");
+    saved=h.prepare(Action::recallB);
+    h.loadLook(Slot::b,b);
+    check(saved && !h.commit(*saved) && h.status().redo==1,"Replacing a look retained a stale recall");
+    h.remember(Slot::b);
+    check(!h.prepare(Action::recallB)->fromLibrary(),"Stored slot still marked as imported");
+    check(h.finish() && files::load(f.root,look,owner,"Example")==a,"A saved look changed on close");
+}
+
 void recovery()
 {
     Fixture f;
@@ -123,7 +204,11 @@ void recovery()
     reopened.begin(f.root,player);
     check(reopened.status().recovery && !reopened.prepare(Action::recover),"Recovery before capturing current state");
     reopened.checkpoint(c);
+    reopened.remember(Slot::a);
     reopened.checkpoint(a);
+    auto compare=reopened.prepare(Action::recallA);
+    check(compare && reopened.commit(*compare) && reopened.status().recovery && contents(f.draft)==bytes,
+        "Comparison changed a pending recovery");
     auto move=reopened.prepare(Action::recover);
     check(move && move->json==b && !reopened.status().saved && contents(f.draft)==bytes,"Prior draft overwritten");
     check(reopened.finish() && contents(f.draft)==bytes,"Closing destroyed an unclaimed draft");
@@ -224,6 +309,8 @@ void boundaries()
 int main()
 try {
     transactions();
+    comparisons();
+    savedLooks();
     recovery();
     collisions();
     boundaries();
