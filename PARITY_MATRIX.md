@@ -1,7 +1,10 @@
 # RaceMenu parity matrix
 
-| 1.3 preview extension | Implementation | Offline evidence | Remaining validation |
+| Open Source RaceMenu feature | Implementation | Offline evidence | Remaining validation |
 | --- | --- | --- | --- |
+| Head-part thumbnails in 1.4 | Player choices keep their attached meshes and context heads | ThumbnailCatalog and 2,230-record replay | [1.7.104 warm cache passed](RUNTIME_TESTS.md#14-thumbnail-retest). Verify a fresh cache, 1.5.97 and VR. |
+| Selective loading and repair in 1.4 | EditorAction, PresetSelection, PresetRepair | PresetSelection, PresetRepair, PresetInterop and frontend editor tools tests | [Check retained groups and missing dependencies](RUNTIME_TESTS.md#14-editor-tools) |
+| Appearance history and recovery in 1.4 | EditorTools and EditorHistory | Bounded history, branching, abandoned drafts, damaged files, cleanup and the frontend timer | [Check in-game undo, redo and recovery](RUNTIME_TESTS.md#14-editor-tools) |
 | Preset previews in 1.3.2 | `Characters.cpp`, `plugin/Preview.cpp`, `plugin/Overlays.cpp` | ServicesHost exercises the standalone tint request. Characters tests path rejection and overlay visibility. OverlayHost checks the apply and clear callbacks. | [Preview, Apply and cleanup on modern desktop](RUNTIME_TESTS.md#preset-preview). |
 | Texture picker | Frontend `BackendPaints.h`, `Colors.as`, `Details.as` and backend `Overlays.cpp` | ClientHost loads the production service export. MenuInterop exercises fallback, race changes, mask order, duplicate paths, skin information and Cancel. | Verify rendering and selection with live add-on packs. |
 | Skyrim VR 1.4.15 | `RuntimeTarget.h`, `VRPreflight.h`, `PlayerTints.h`, renderer helpers and fork menu hooks | Loader tests, reference slot checks, malformed inputs and native builds | [Headset checklist](VR.md). This extension is outside the desktop release's parity claim. |

@@ -1,8 +1,12 @@
 """Assemble the verified Data archives and alternate bridges into one installer."""
+from io import BytesIO
 from itertools import product
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as XML
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+import vortex
 
 
 BRIDGE = "SKSE/Plugins/OpenRaceMenuNative.dll"
@@ -87,7 +91,8 @@ def verify(path, version, modern, legacy, masters, compatibility):
     assert used == files.keys(), "Unreferenced installer files"
 
 
-def build_installer(directory, version, compatibility):
+def desktop_archive(directory, version, compatibility):
+    """Return an in-memory intermediate for the desktop and combined packagers."""
     if not __debug__:
         raise RuntimeError("Run without -O for package verification")
     base = "OpenRaceMenuBackend-" + version
@@ -134,8 +139,19 @@ def build_installer(directory, version, compatibility):
             files["Common/" + name] = content
     files.update({"Masters/" + name: data for name, data in masters.items()})
     files["Frost/" + THEME] = THEME_SOURCE.read_bytes()
-    path = directory / installer_name(version)
-    with ZipFile(path, "w") as archive:
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
         for name in sorted(files):
             archive.writestr(ZipInfo(name), files[name], compress_type=ZIP_DEFLATED)
-    verify(path, version, modern, legacy, masters, compatibility)
+    verify(buffer, version, modern, legacy, masters, compatibility)
+    buffer.seek(0)
+    return buffer
+
+
+def build_installer(directory, version, compatibility):
+    contents = desktop_archive(directory, version, compatibility)
+    with TemporaryDirectory(dir=directory) as temp:
+        candidate = Path(temp) / installer_name(version)
+        candidate.write_bytes(contents.getbuffer())
+        vortex.validate(candidate, combined=False)
+        candidate.replace(directory / candidate.name)

@@ -699,6 +699,7 @@ void reportDelivery(std::uint64_t expected,std::string_view method,bool success)
 
 void beginMenu(MenuTransition mode)
 {
+    if (mode==MenuTransition::close) closePresetSession();
 #ifndef ORM_SKYRIM_VR
     beginCameraSession(mode==MenuTransition::bind);
 #endif

@@ -13,7 +13,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from check_install import FRONTEND, RUNTIME, MASTERS, check, masters, presentation_only
-from fomod import build_installer, installer_name
+from fomod import build_installer, desktop_archive, installer_name
 import bundle_preview
 
 
@@ -435,17 +435,8 @@ def frontend_test(root, data):
         assert any("ZIP lacks" in err for err in check(data, frontend=ui).errors)
 
 
-def fomod_test(root):
+def fomod_inputs(root, version):
     data = root / "Data"
-    version = "1.1.0"
-    archive = root / installer_name(version)
-    assert archive.name == "OpenRaceMenuBackend-1.1-fomod.zip"
-    assert installer_name("1.1.1") == "OpenRaceMenuBackend-1.1.1-fomod.zip"
-    logs = root / "logs"
-    put(logs / "OpenRaceMenuBackend.log",
-        b"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v1-0-2-0 (Skyrim 1.5.97)\n")
-    for name in FRONTEND:
-        put(data / name)
     base = "OpenRaceMenuBackend-" + version
     standalone = root / (base + "-se-1.5.97.zip")
     for path, dll in ((standalone, b"se"), (root / (base + ".zip"), b"ae")):
@@ -459,12 +450,30 @@ def fomod_test(root):
             output.writestr(name, plugin("Skyrim.esm"))
             output.writestr("SEQ/" + Path(name).stem + ".seq", b"x")
     compatibility = {"Modern": b"ae-compat", "Legacy": b"se-compat"}
-    build_installer(root, version, compatibility)
+    return standalone, compatibility
+
+
+def fomod_test(root):
+    data = root / "Data"
+    version = "1.1.0"
+    archive = root / installer_name(version)
+    assert archive.name == "OpenRaceMenuBackend-1.1-fomod.zip"
+    assert installer_name("1.1.1") == "OpenRaceMenuBackend-1.1.1-fomod.zip"
+    logs = root / "logs"
+    put(logs / "OpenRaceMenuBackend.log",
+        b"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v1-0-2-0 (Skyrim 1.5.97)\n")
+    for name in FRONTEND:
+        put(data / name)
+    standalone, compatibility = fomod_inputs(root, version)
+    archive.write_bytes(desktop_archive(root, version, compatibility).getbuffer())
     # Test the combined installer too. Vortex transcodes the script string
     # before validation, so parsing the original ZIP bytes alone is insufficient.
     with ZipFile(archive) as package:
         files = {name: package.read(name) for name in (bundle_preview.CONFIG, bundle_preview.INFO)}
     bundle_preview.configure(files)
+    assert XML.fromstring(files[bundle_preview.INFO]).findtext("Name") == bundle_preview.TITLE
+    assert XML.fromstring(files[bundle_preview.CONFIG]).findtext("moduleName") == bundle_preview.TITLE
+    assert bundle_preview.INSTALLER == f"Open-Source-RaceMenu-{bundle_preview.DISPLAY_VERSION}.zip"
     for name, tag in ((bundle_preview.CONFIG, "config"), (bundle_preview.INFO, "fomod")):
         raw = files[name]
         assert raw.startswith(b"<" + tag.encode()), f"{name} must start at the root element"
@@ -590,7 +599,7 @@ def preview_companion_test(root):
 
 def bundled_test(root):
     data = root / "Data"
-    archive = root / f"OpenRaceMenuBackend-UI-{bundle_preview.DISPLAY_VERSION}-public-preview-fomod.zip"
+    archive = root / bundle_preview.INSTALLER
     logs = root / "logs"
     version = bundle_preview.VERSION
     put(logs / "OpenRaceMenuBackend.log",
@@ -606,6 +615,10 @@ def bundled_test(root):
         assert not result.errors and result.matched == len(RUNTIME) + len(FRONTEND)
         assert any("FOMOD selection for Skyrim VR 1.4.15" in n for n in result.notes)
         assert any(f"version {version}" in n for n in result.notes)
+        assert not any("cannot verify runtime behavior" in n for n in result.notes)
+        put(logs / "OpenRaceMenuBackend.log", b"[22:20:52.853] [55280] [I] OpenRaceMenuBackend v0-9-0-0\n")
+        stale = check(data, package=package, logs=logs)
+        assert any(f"cannot verify runtime behavior of the supplied {version}" in n for n in stale.notes)
         put(data / FRONTEND[0], b"unrelated menu")
         assert any(FRONTEND[0] in e for e in check(data, package=package).errors)
         put(data / FRONTEND[0])

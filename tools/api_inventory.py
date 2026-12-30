@@ -187,6 +187,7 @@ def papyrus(ref):
 
 def movie(ref):
     signatures = check_scaleform.contract(read(PROJECT/'include/orm/MovieContract.h'))
+    assert signatures.pop("EditorAction") == ("so", "error")
     source = read(ref/'main.cpp')
     files = ['src/plugin/'+name+'.cpp' for name in
              ('Bindings','DyeMenu','SculptMenu','Sliders','Camera','PresetBrowser','Presets')]

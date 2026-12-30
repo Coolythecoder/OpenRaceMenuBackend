@@ -1,8 +1,17 @@
-# OpenRaceMenuBackend 1.3.2
+# OpenRaceMenuBackend 1.4.0
 
-**Public preview. Install the combined 1.3.2 FOMOD in Mod Organizer 2 or Vortex.** The installer includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), backend, scripts and three matching DLLs. Disable standalone OpenRaceMenu UI packages and original RaceMenu in this profile.
+**Install the combined 1.4 FOMOD in Mod Organizer 2 or Vortex.** The installer includes the [OpenRaceMenu frontend fork](https://github.com/Coolythecoder/open-racemenu), backend, scripts and three matching DLLs. Disable standalone OpenRaceMenu UI packages and original RaceMenu in this profile.
 
-## What's new in 1.3.2
+## What's new in 1.4
+
+- The packagers now require the native Vortex parser to accept every layout and return the expected file destinations before releasing an installer.
+- Generate standalone thumbnails for player choices. NPC-only parts can still provide context, and attached meshes stay with their parent. Custom sliders above Skyrim's seven standard categories keep their thumbnails. Missing geometry on a player choice still reports a failure.
+- Choose from eleven groups when loading a preset without changing race or sex. The original full Apply flow remains available.
+- Inspect dependencies and repair missing cosmetics in memory. Unavailable makeup, tattoos and skin textures can be skipped. The editor checks the selected head and Sculpt hosts before applying.
+- Undo and redo appearance checkpoints. Recover an interrupted session after reopening the editor and confirming the draft. A draft belongs to a race and sex and may be visible from another character.
+- The combined installer includes the 1.4 movie and backend 1.4.0. The companion stays at 1.0.1. The existing co-save format, SDK and optional masters are unchanged. [Live test checklist](RUNTIME_TESTS.md#14-editor-tools).
+
+## Included changes from 1.3.2
 
 - **Preset previews.** The backend recognizes the temporary tint name sent by standalone OpenRaceMenu 1.0.1. The request applies only to a private preview actor. Previewing a preset leaves the player's appearance untouched.
 - **Cosmetics.** The 3D browser uses the same missing-part checks as Apply. It can keep existing cosmetics when a unique compatible face and the required Sculpt hosts are available. Preset tattoos can appear on the preview model with player-only overlays enabled.
@@ -36,7 +45,7 @@ For the earlier 1.3 release, the corrected installer is `Open-Source-RaceMenu-1.
 > The OpenRaceMenu team [announced that the next interface update will block this backend](https://www.nexusmods.com/skyrimspecialedition/mods/205760?tab=posts&comment_id=182730624).
 > Keep the complete 1.0.1 interface installed and save a copy of its archive in case you need to reinstall it.
 
-The published 1.2.4 desktop installer requires that separate interface. Disable both packages before testing 1.3.2.
+The published 1.2.4 desktop installer requires that separate interface. Disable both packages before testing 1.4.
 
 ## Included changes from 1.2.4
 
@@ -82,7 +91,7 @@ With Mirror enabled, Sculpt pairs points on the original head and reflects each 
 
 ## Which file to install
 
-Use the [combined 1.3.2 installer](README.md#choosing-a-download) in your mod manager. Install these prerequisites separately.
+Use the [combined 1.4 installer](README.md#choosing-a-download) in your mod manager. Install these prerequisites separately.
 
 | Runtime choice | Requirements |
 | --- | --- |
@@ -98,13 +107,15 @@ Use the [combined 1.3.2 installer](README.md#choosing-a-download) in your mod ma
 
 1. Use a separate profile and keep a backup of each `.ess` with its matching `.skse`. Install SKSE and Address Library matching your Skyrim runtime, plus the Microsoft x64 Visual C++ runtime.
 2. Disable the separate OpenRaceMenu interface and older backends. Disable original RaceMenu, its DLL, scripts, repacked archives and standalone OpenBodyMorph providers.
-3. Open the 1.3.2 FOMOD through your mod manager. Check that the bundled interface and all three DLLs come from the same package. In MO2, check the Data tab. Load required desktop masters before their dependents.
-4. Keep your usual meshes, morph files and texture packs. Launch through the matching SKSE loader. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-3-2-0` and `Registered the CharGen Scaleform provider`. Look for `Verified and installed VR RaceSexMenu` in the VR companion log.
+3. Open the 1.4 FOMOD through your mod manager. Check that the bundled interface and all three DLLs come from the same package. In MO2, check the Data tab. Load required desktop masters before their dependents.
+4. Keep your usual meshes, morph files and texture packs. Launch through the matching SKSE loader. Check `OpenRaceMenuBackend.log` for `OpenRaceMenuBackend v1-4-0-0` and `Registered the CharGen Scaleform provider`. Look for `Verified and installed VR RaceSexMenu` in the VR companion log.
 5. Load a disposable character before using a normal save. Check the editor, existing appearance and equipment. Save in a new slot, restart and check the character again.
 
 ## Compatibility and limits
 
-The combined 1.3.2 preview awaits [in-game testing](RUNTIME_TESTS.md). The previous 1.1 build passed editor and mirrored Sculpt checks on both Skyrim 1.5.97 and 1.7.104. In the [1.0.2 Eldergleam NG session](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) on Skyrim 1.5.97, the tester confirmed Sculpt worked. The backend recorded 12 mirrored edits on a male Nord. The exact SMP hairstyle from the original report has only been retested off-screen.
+The 1.4 runtime passed the [desktop smoke test and thumbnail retest](RUNTIME_TESTS.md#14-thumbnail-retest) on Skyrim 1.7.104 with SKSE 2.3.1. The retest reused 1,532 thumbnails with zero failures. A full cache rebuild, individual editor tools, 1.5.97 and VR still need live verification.
+
+The previous 1.1 build passed editor and mirrored Sculpt checks on both Skyrim 1.5.97 and 1.7.104. In the [1.0.2 Eldergleam NG session](RUNTIME_TESTS.md#102-smp-hair-and-mod-organizer) on Skyrim 1.5.97, the tester confirmed Sculpt worked. The backend recorded 12 mirrored edits on a male Nord. The exact SMP hairstyle from the original report has only been retested off-screen.
 
 The 1.0.0 release passed an in-game launch and existing-save load on Skyrim 1.7.104 with SKSE 2.3.1. All four backend records loaded, both saved tattoo slots matched in first and third person, and OBody connected through BodyMorph v5.
 
@@ -112,7 +123,7 @@ In a second session, Skyrim loaded a larger save and wrote a new save pair. Offl
 
 The earlier 0.17 series tests covered presets, editor and Sculpt use, camera recall, OBody NG 5.3.0, High Poly Head, equipment, skeletons, physics and two ObiTTS tattoos. Those results apply to the tested profile. These earlier tests did not cover VR.
 
-If the stock character editor opens, check that the bundled 1.3.2 interface is enabled and deployed. You should have `Interface/racesex_menu.swf`, nine SWFs under `Interface/openrm/`, `Interface/openrm/openrm.ini` and ten translation files. The companion can load successfully with only the translations installed.
+If the stock character editor opens, check that the bundled 1.4 interface is enabled and deployed. You should have `Interface/racesex_menu.swf`, nine SWFs under `Interface/openrm/`, `Interface/openrm/openrm.ini` and ten translation files. The companion can load successfully with only the translations installed.
 
 Mods that patch `skee64.dll` directly or require original RaceMenu assets can be incompatible. The optional masters provide a limited set of records. Custom NPC FaceGen, spell overlays, equipment dyes, suspended script calls and migration across different mod lists still have gaps in live coverage. Review the known issues before migrating a long-running save.
 

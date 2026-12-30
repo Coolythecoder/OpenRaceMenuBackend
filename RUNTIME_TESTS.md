@@ -1,5 +1,85 @@
 # Runtime tests
 
+## 1.4 editor tools
+
+**Modern desktop smoke test passed on 30 December 2026.** The tester confirmed
+the build worked on Skyrim 1.7.104. SKSE 2.3.1 loaded the 1.4.0 backend and
+standard bridge with the 1.0.1 companion. All 36 shared runtime files, three
+modern DLLs and four optional master files matched the combined 1.4 ZIP.
+
+The backend prepared an isolated preview of `Test.jslot`. Sculpt opened with
+seven morphable parts and closed without any strokes. Full Apply loaded six
+head parts and 33 tints, then refreshed the player model and sliders. After
+the editor closed, two save callbacks each wrote 323 keyed body values and
+one appearance record. The original 1.4 companion reported 19 failed head-part thumbnails.
+See the [thumbnail retest](#14-thumbnail-retest).
+
+**Remaining live checks.** This run does not establish selective loading,
+cosmetic repair, history, recovery or appearance after reload. Test those
+features separately. The 1.5.97 and VR results are still pending for 1.4.
+
+Keep 1.3.2 for rollback. Install the combined 1.4 ZIP in a test profile with the
+bundled UI winning. Use a disposable save and a new preset filename. Keep all
+original presets and save pairs outside the test output.
+
+1. In Sliders, press **I** for History. Change a slider, wait a second, then
+   change a second slider. Undo and redo the changes, then undo and make
+   a different change. The old redo branch should disappear.
+2. In Presets, highlight a preset, choose **Tools → Choose parts to load**,
+   load Nose and Lips only, review and confirm. Inspect the eyes, hair, body,
+   tattoo opacity and Sculpt shape. Undo and redo the import. Repeat with
+   just a tattoo. Check the original hairstyle, hair colour and OBody shape.
+3. Check a copied preset with a missing cosmetic texture. Inspect the issue,
+   enable **Repair missing cosmetics** and verify that the current slot is
+   retained. Check a missing or incompatible Sculpt mesh. The affected
+   selection should fail before changing the player. Check a normal full
+   Apply with the original preset on the same profile.
+4. Edit a colour and finish a Sculpt stroke. Close all pickers and wait a
+   second. Copy the new recovery file from the profile output to an isolated
+   location. Exit the editor normally. Verify that the original draft was
+   retired. With Skyrim closed, place only the copy back in the disposable
+   profile. Reopen the same character and check the recovery prompt,
+   explicit confirmation, visual result, undo and discard behavior. No
+   forced crash is needed.
+5. Switch race or sex and verify a fresh history. Close the editor, save to a
+   new slot, restart and check appearance. Repeat with a controller, on
+   1.5.97 without a separate 3D preview, and in VR if available.
+
+The path relative to the game's virtual Data directory is
+`SKSE/Plugins/CharGen/OpenRaceMenu/Editor-<decimal race ID>-<sex>.recovery`.
+MO2 may route this into Overwrite. An old draft must never apply automatically.
+
+## 1.4 thumbnail retest
+
+The desktop startup log listed 19 failed images across 18 records. Fourteen
+NPC-only parts from Ashe and Sanguis Noxius accounted for 15 images because
+one brow requested both sexes. Four attachments on Serana's Desirae hair
+accounted for the rest. Three were shaderless physics meshes. The fourth
+requested `desirae_hl.nif` while the installed file was named `DesiraeHL.nif`.
+A separate NPC beard rendered with a missing texture. The fix leaves mod
+files and model paths unchanged.
+
+The offline replay used 2,230 head parts from the active profile. It reproduced
+all 19 failures in the old catalog. The corrected catalog retained 1,532
+images for 1,509 player choices. Each retained job kept its original model
+list and variant. The Desirae composite rendered identically in both runs.
+Only that composite was rendered for image comparison. The update does
+not install missing assets or change the appearance of NPCs.
+
+**Modern desktop retest passed on 30 December 2026.** The tester confirmed the
+hotfix worked on Skyrim 1.7.104 with SKSE 2.3.1. All 43 deployed runtime and
+optional master files matched the hotfix ZIP. At 11:38:43 both
+`Data/textures/interface/openrm/cache/startup.log` and `OpenRaceMenu.log`
+reported 1,532 images for 1,509 parts, all reused and zero failures. All
+19 previous failures were absent. The cache pass took 14.5 seconds. Sculpt
+opened, the editor applied `Test.jslot` twice and the backend recorded a save
+after the menu closed.
+
+This run verified an existing cache. It did not exercise a full rebuild.
+For further coverage, check Desirae hair, brows, both sexes and custom sliders
+with a fresh cache in a disposable profile. Repeat on 1.5.97 and VR where
+available. Counts can vary with load order.
+
 ## Preset preview
 
 Use a disposable modern desktop profile and the combined 1.3.2
@@ -23,7 +103,7 @@ disabled on 1.5.97 and VR, where selection and Apply can still be tested.
 
 ## Project Legacy
 
-Use the combined **1.3.2 installer** in a separate profile with
+Use the combined **1.4 installer** in a separate profile with
 Project Legacy and its own requirements installed. Keep the 1.3.1
 installer for rollback. The two supplied ESPs have no RaceMenu master and
 their scripts do not require the filename bridge. Select any optional bridge
@@ -73,11 +153,11 @@ to the static `aaBennyStaticWizardLamp` at `0x1D8064`. The override changes
 only this ID in `SKSE/Plugins/Relight/Configs/ProjectLegacy/wizardlamp.json`.
 Neither third-party archive is included in the installer or source tree.
 
-## 1.3.2 combined installer
+## 1.4 combined installer
 
 On a clean test profile disable earlier interface and backend packages. Install
-`Open-Source-RaceMenu-1.3.2.zip` and select the matching
-runtime. Confirm the backend and bridge report 1.3.2 and OpenRaceMenu reports
+`Open-Source-RaceMenu-1.4.zip` and select the matching
+runtime. Confirm the backend and bridge report 1.4.0 and OpenRaceMenu reports
 1.0.1. For Skyrim VR follow the [isolated headset checklist](VR.md). For the
 bundled frontend on each runtime, open a body slot's texture list and
 check entries from multiple packs. Preview a multichannel tattoo, cancel it

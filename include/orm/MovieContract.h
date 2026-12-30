@@ -50,6 +50,7 @@ inline constexpr Signature signatures[]{
     {"ReadPreset", "sob", Result::error},
     {"SavePreset", "sb", Result::error},
     {"LoadPreset", "sob", Result::error},
+    {"EditorAction", "so", Result::error},
     {"ReloadSliders", "", Result::none},
     {"CreateMorphEditor", "", Result::object},
     {"ReleaseMorphEditor", "", Result::none},

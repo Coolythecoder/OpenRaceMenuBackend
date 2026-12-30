@@ -1,5 +1,14 @@
 # Implementation progress
 
+## 1.4 editor tools
+
+The bundled movie calls the additional CharGen EditorAction binding for dependency
+checks, selective loading, history and recovery. The existing full preset load
+and the 47 original Scaleform signatures remain separate. Selection validates
+the current player, file contents and settings again at confirmation. History
+records ordinary preset JSON inside a private recovery envelope. The SDK and
+co-save schema have not changed. See the [manual tests](RUNTIME_TESTS.md#14-editor-tools).
+
 ## 1.3.2 preset previews
 
 The standalone client sends a generated tint path outside the normal CharGen

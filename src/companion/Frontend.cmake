@@ -1,8 +1,11 @@
 # Rebuild the pinned native front end against the same CommonLib as our
 # backend. The existing OpenRaceMenu interface files stay in the user's mod.
+if(NOT FETCHCONTENT_SOURCE_DIR_OPENRM_FRONTEND AND EXISTS "${PROJECT_SOURCE_DIR}/frontend/source/actionscript/OpenRaceMenu/openracemenu/EditorTools.as")
+    set(FETCHCONTENT_SOURCE_DIR_OPENRM_FRONTEND "${PROJECT_SOURCE_DIR}/frontend")
+endif()
 FetchContent_Declare(openrm_frontend
-    URL https://codeload.github.com/Coolythecoder/open-racemenu/zip/d6396d52a623b135139c59d3888bc44a52718eeb
-    URL_HASH SHA256=59fc71087d0b5f53cf6048568fc0b7400be39a9c1dba47a87588f3600ee38e3e
+    URL https://codeload.github.com/Coolythecoder/open-racemenu/zip/1075b6eefdc7935f858709f5e66f2b4348f4995d
+    URL_HASH SHA256=88c277aec13c32847b29e84d26b72361d7c54216c790105e4348aafd1e16f4e1
     SOURCE_SUBDIR native-sources-only)
 FetchContent_Declare(nifly
     URL https://codeload.github.com/ousnius/nifly/zip/cca0a770094bb962fb28ea1fec5ea903e68fda8e
@@ -28,6 +31,31 @@ if(ORM_SKYRIM_1597 OR ORM_SKYRIM_VR)
     include("${CMAKE_CURRENT_LIST_DIR}/LegacyFrontend.cmake")
 endif()
 add_subdirectory("${native}/previews" frontend)
+# Exercise the same head-part catalog that the game companion receives.
+if(BUILD_TESTING)
+    add_executable(ThumbnailCatalogTests tests/ThumbnailCatalogTests.cpp)
+    target_link_libraries(ThumbnailCatalogTests PRIVATE preview_scene)
+    target_compile_options(ThumbnailCatalogTests PRIVATE /bigobj /utf-8 /Zc:preprocessor)
+    add_test(NAME ThumbnailCatalog COMMAND ThumbnailCatalogTests)
+endif()
+# Older pinned companions also schedule NPC records and attachments for their
+# own pictures. Backport the fork's player-only selection until the pin advances.
+set(catalog_header "${native}/previews/include/HeadPartCatalog.h")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog_header}")
+file(READ "${catalog_header}" catalog_code)
+set(old_selection "(!part.extra || part.playable)")
+string(FIND "${catalog_code}" "${old_selection}" old_selection_position)
+if(NOT old_selection_position EQUAL -1)
+    string(REPLACE "${old_selection}" "!part.extra && (part.playable || part.kind > PartKind::kBrows)"
+        catalog_code "${catalog_code}")
+    set(catalog_dir "${CMAKE_CURRENT_BINARY_DIR}/adapted-previews/catalog")
+    file(GENERATE OUTPUT "${catalog_dir}/HeadPartCatalog.h" CONTENT "${catalog_code}")
+    set_source_files_properties("${native}/previews/src/GameData.cpp" TARGET_DIRECTORY OpenRaceMenu
+        PROPERTIES INCLUDE_DIRECTORIES "${catalog_dir}")
+    if(BUILD_TESTING)
+        target_include_directories(ThumbnailCatalogTests BEFORE PRIVATE "${catalog_dir}")
+    endif()
+endif()
 # The companion reads the same settings for startup thumbnails and for each
 # menu. Layer only visual overrides after the pinned reader has parsed the
 # player's openrm.ini. Leave the upstream writer and Apprentice reader intact.

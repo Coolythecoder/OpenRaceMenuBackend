@@ -14,7 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  vortex:
+    name: Vortex installer layouts
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare pinned native Vortex parser
+        run: python -B tools/vortex.py --prepare
+      - name: Test desktop and combined installers
+        run: python -B tests/VortexTests.py
+
   build:
+    needs: vortex
     name: Build and test (${{ matrix.preset }})
     runs-on: windows-2025
     timeout-minutes: 90

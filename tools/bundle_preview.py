@@ -1,4 +1,4 @@
-"""Bundle verified CPack targets and the fork's package_ui archive into one preview.
+"""Bundle verified CPack targets and the fork's package_ui archive into one release installer.
 
 Run from the backend root after building package on plugin, plugin-se and plugin-vr:
 python -B tools/bundle_preview.py --ui path/to/OpenRaceMenu-UI-1.0.1-backend.zip
@@ -15,12 +15,14 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import check_install
 import fomod
+import vortex
 
 
 VERSION = json.loads((Path(__file__).resolve().parents[1] / "vcpkg.json").read_text())["version-semver"]
 DISPLAY_VERSION = VERSION.removesuffix(".0")
 BASE = "OpenRaceMenuBackend-" + VERSION
-TITLE = f"OpenRaceMenuBackend {DISPLAY_VERSION} + OpenRaceMenu UI (public preview)"
+TITLE = f"Open Source RaceMenu {DISPLAY_VERSION}"
+INSTALLER = f"Open-Source-RaceMenu-{DISPLAY_VERSION}.zip"
 DOC = "docs/OpenRaceMenuBackend/"
 VR_LICENSE = DOC + "OpenVR/LICENSE"
 CONFIG = "fomod/ModuleConfig.xml"
@@ -51,8 +53,7 @@ def desktop(build, temp):
         copyfile(build / preset / "candidates" / name, temp / name)
     bridges = {name: (build / preset / "compat/skee64.dll").read_bytes()
                for name, preset in (("Modern", "plugin"), ("Legacy", "plugin-se"))}
-    fomod.build_installer(temp, VERSION, bridges)
-    return read(temp / fomod.installer_name(VERSION))
+    return read(fomod.desktop_archive(temp, VERSION, bridges))
 
 
 def xml(node):
@@ -159,9 +160,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path, default=Path("build"))
     parser.add_argument("--ui", type=Path, required=True)
-    parser.add_argument("--output", type=Path, default=Path("build") / f"release-{DISPLAY_VERSION}")
+    parser.add_argument("--output", type=Path, default=Path("build") / f"release-{DISPLAY_VERSION}-final")
     args = parser.parse_args()
-    name = f"OpenRaceMenuBackend-UI-{DISPLAY_VERSION}-public-preview-fomod.zip"
+    name = INSTALLER
     path = args.output / name
     if path.exists() or path.with_suffix(".sha256").exists():
         raise FileExistsError("Choose a fresh output directory to preserve previous builds")
@@ -175,6 +176,7 @@ def main():
                 archive.writestr(ZipInfo(entry), content, compress_type=ZIP_DEFLATED)
         if read(candidate) != files:
             raise ValueError("Unexpected installer content")
+        vortex.validate(candidate, combined=True)
         checksum = sha256(candidate.read_bytes()).hexdigest() + "  " + name
         candidate.rename(path)
         path.with_suffix(".sha256").write_text(checksum + "\n", encoding="ascii")

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(OpenRaceMenuBackend VERSION 1.3.2 LANGUAGES CXX)
+project(OpenRaceMenuBackend VERSION 1.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -57,6 +57,7 @@ function(orm_warnings target)
 endfunction()
 
 add_library(orm_core STATIC src/PresetFiles.cpp src/Camera.cpp src/Preset.cpp src/Configuration.cpp
+    src/EditorHistory.cpp src/PresetSelection.cpp src/PresetRepair.cpp
     src/obm/Core.cpp src/obm/Shading.cpp src/obm/SkinStream.cpp src/obm/WeightPair.cpp
     src/NativeAPI.cpp src/AppearanceData.cpp src/AppearanceReader.cpp src/Legacy.cpp src/BodyGen.cpp
     src/Face.cpp src/Materials.cpp src/PaintLibrary.cpp src/OverlayProvider.cpp src/Dyes.cpp src/TintRules.cpp src/Sculpt.cpp src/Characters.cpp
@@ -82,7 +83,7 @@ if(BUILD_TESTING)
     target_link_libraries(MorphAssetCheck PRIVATE orm_core)
     add_executable(FaceAssetCheck tools/FaceAssetCheck.cpp)
     target_link_libraries(FaceAssetCheck PRIVATE orm_core)
-    foreach(test IN ITEMS Camera OBodyPreview PresetFiles Sliders Preset Appearance AppearanceReader Preview BodyCore BodyCache BodyShading SkinStream NativeAPI ActorUpdates ActorWork GameTask GameQueue TransformRecords BodyGen Face HeadParts Menu Materials PaintLibrary PaintLoad Dyes Sculpt Characters Commands FaceAPI Migration Restore PluginOrder AttachmentJobs LegacyAttachments LatentStack Skeleton SkeletonScene Configuration MovieContract)
+    foreach(test IN ITEMS Camera OBodyPreview PresetFiles Sliders Preset PresetSelection PresetRepair EditorHistory Appearance AppearanceReader Preview BodyCore BodyCache BodyShading SkinStream NativeAPI ActorUpdates ActorWork GameTask GameQueue TransformRecords BodyGen Face HeadParts Menu Materials PaintLibrary PaintLoad Dyes Sculpt Characters Commands FaceAPI Migration Restore PluginOrder AttachmentJobs LegacyAttachments LatentStack Skeleton SkeletonScene Configuration MovieContract)
         add_executable(${test}Tests tests/${test}Tests.cpp)
         target_link_libraries(${test}Tests PRIVATE orm_core)
         orm_warnings(${test}Tests)
@@ -227,6 +228,7 @@ if(ORM_BUILD_PLUGIN)
         src/plugin/Bindings.cpp
         src/plugin/Camera.cpp
         src/plugin/PresetBrowser.cpp
+        src/plugin/EditorTools.cpp
         src/plugin/PresetCapture.cpp
         src/plugin/PresetDetails.cpp
         src/plugin/Presets.cpp

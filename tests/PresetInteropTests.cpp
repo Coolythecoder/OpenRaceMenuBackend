@@ -1,4 +1,6 @@
 #include "orm/Preset.h"
+#include "orm/EditorHistory.h"
+#include "orm/PresetRepair.h"
 #include "orm/Characters.h"
 #include "ReplayInput.h"
 #include "orm/PresetFiles.h"
@@ -126,6 +128,40 @@ try {
         loaded.morphs != p.morphs || loaded.presets != p.presets || loaded.weight != p.weight) {
         throw std::runtime_error("Lost plugin identity or native face settings");
     }
+    // Check a native preview repair against a full current capture. A
+    // missing active mask must retain its original slot and owner data.
+    const auto checkEdits=[&](orm::Preset donor) {
+        namespace s=orm::selection;
+        donor.presets={2,-1,2,2};
+        donor.morphs.resize(19);
+        donor.morphs[0]=0.125F;
+        donor.tints={{0,0xff112233,"textures/missing.dds"},{2,0xff102030,"textures/ok.dds"}};
+        const auto mask=s::nose|s::tints;
+        const auto report=s::review(donor,mask,true,[](auto){return true;},
+            [](auto name){return name=="ok.dds";});
+        const auto merged=s::merge(loaded,donor,mask,{}).preset;
+        if (!report.allowed || report.issues.empty() || merged.presets[0]!=2 ||
+            merged.morphs[0]!=0.125F || merged.presets[2]!=loaded.presets[2] ||
+            merged.parts!=loaded.parts || merged.tints[0]!=loaded.tints[0] ||
+            merged.tints[1].color!=0xff102030 || merged.extra!=loaded.extra)
+            throw std::runtime_error("Repair or selection changed an unrelated field");
+        return orm::serializePreset(merged,0x01070680,0x02030010);
+    };
+    const auto changed=checkEdits(loaded);
+    orm::editor::History session;
+    session.begin(scratch.root,{0x13746,1});
+    session.checkpoint(file);
+    session.checkpoint(changed);
+    orm::editor::History reopened;
+    reopened.begin(scratch.root,{0x13746,1});
+    reopened.checkpoint(file);
+    const auto recover=reopened.prepare(orm::editor::Action::recover);
+    if (!recover || recover->json!=changed || !reopened.commit(*recover))
+        throw std::runtime_error("Recovery lost a selected change");
+    const auto undo=reopened.prepare(orm::editor::Action::undo);
+    if (!undo || undo->json!=file || !reopened.commit(*undo) ||
+        !reopened.status().redo || !reopened.finish() || orm::readPresetFile(scratch.root,path)!=file)
+        throw std::runtime_error("Undo did not return to the original or rewrote a preset");
     // Additional reference .jslot files can be checked locally without being
     // included in the test suite or modified on disk.
     for (int i = 1; i < argc; ++i) {
@@ -136,6 +172,7 @@ try {
         const std::string bytes(std::istreambuf_iterator<char>(stream), {});
         const auto original = openrm::presets::ParseDocument(bytes);
         const auto parsed = orm::parsePreset(bytes);
+        (void)checkEdits(parsed);
         const auto exported = orm::serializePreset(parsed, 0x01070680, 0x02030010);
         const auto result = openrm::presets::ParseDocument(exported);
         const auto again = orm::parsePreset(exported);

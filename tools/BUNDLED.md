@@ -1,15 +1,53 @@
-# OpenRaceMenuBackend 1.3.2 with OpenRaceMenu
+# Open Source RaceMenu 1.4
 
-**Version 1.3.2 public preview.** This installer includes the matching
+This installer includes the matching
 OpenRaceMenu frontend. No separate interface or original RaceMenu download is
-needed. The backend and bridge report 1.3.2. The forked interface companion
+needed. The backend and bridge report 1.4.0. The forked interface companion
 keeps its own version number, 1.0.1.
 
-## Preset previews in 1.3.2
+## Preset tools and history
+
+Use a test profile and keep 1.3.2 for rollback. The 1.4 installer includes
+the new menu. Disable any older standalone UI.
+
+1. Highlight a file in **Presets** and press **I** or choose **Tools**. On
+   controller, use **List options → Tools and details**. **Check dependencies**
+   can inspect a preset even when its separate 3D preview fails.
+2. Open **Choose parts to load**. Every group starts on **Keep**. Set only
+   the parts you want to **Load**, then choose **Review selection**. The eleven
+   groups cover face and custom sliders, hair and facial hair, eyes and brows,
+   nose, lips, makeup, Sculpt, body, overlays, skin and transforms. Nose and
+   lips use vanilla slider indices. Custom sliders travel with the face.
+3. **Repair missing cosmetics** can keep current parts and skip missing
+   textures or inactive body owners. To substitute a hairstyle, set it on
+   your character first and leave Hair on Keep. Review the warnings, then
+   confirm **Apply selected parts**. This keeps your current race and sex.
+   No source preset is rewritten. Incompatible Sculpt meshes and unresolved
+   required parts can still block the selection. Ordinary Apply stays separate.
+4. In **Sliders**, press **I** or use **History** to undo, redo or save a
+   checkpoint. Sculpt keeps its own stroke history. The menu groups rapid
+   edits after about 900 ms of inactivity. The history stores up to 32
+   checkpoints within 64 MiB and resets on a race or sex change.
+
+**Recovery is optional.** If Skyrim closes unexpectedly, reopen the editor
+on the same character. Choose **Recover unfinished edits** or **Discard
+recovery** and confirm. A draft is keyed by race ID and sex, so another
+character can see it. Check the character before restoring. Edits made
+just before a crash or while a picker was still open may be absent.
+A pending draft is protected until you decide. A clean editor exit removes
+the current session's draft. Your game saves and original presets stay separate.
+
+## Head-part thumbnails
+
+The menu now creates individual thumbnails for player choices. Attached
+meshes still appear with their parent. A lower image count is expected.
+You can keep your existing thumbnail cache.
+
+## Preset previews
 
 If the browser says “SKEE could not load this preset”, check that this
 package supplies `SKSE/Plugins/OpenRaceMenu.dll` and the interface. Disable
-the standalone UI and restart Skyrim. Version 1.3.2 handles the standalone
+the standalone UI and restart Skyrim. Version 1.4 handles the standalone
 browser's generated tint name and checks optional cosmetics during preview.
 The separate 3D model is available only on modern desktop Skyrim.
 
@@ -73,7 +111,7 @@ catalog can list a registration even when its source mod is missing a texture.
 Try a small Sculpt edit and Undo. Save to a new slot, quit, reload and check
 the appearance before reopening the editor.
 
-To roll back, disable the whole preview, restore the earlier profile and load
+To roll back, disable the 1.4 package, restore the earlier profile and load
 the original save with its matching co-save. Keep test saves separate.
 
 The [settings reference](https://github.com/Coolythecoder/OpenRaceMenuBackend/blob/main/CONFIGURATION.md)
@@ -83,6 +121,6 @@ bundle. References to installing a separate UI apply to the older installer.
 
 ## Source and credits
 
-- The matching source package is `OpenRaceMenuBackend-1.3.2-source.zip`. The [backend repository](https://github.com/Coolythecoder/OpenRaceMenuBackend) tracks development.
-- [Frontend and UI build sources](https://github.com/Coolythecoder/open-racemenu/tree/d6396d52a623b135139c59d3888bc44a52718eeb), based on Wuerfelhusten's OpenRaceMenu 1.0.1
+- The matching source package is `OpenRaceMenuBackend-1.4.0-source.zip`. The [backend repository](https://github.com/Coolythecoder/OpenRaceMenuBackend) tracks development.
+- The combined source ZIP includes the [matching 1.4 frontend](https://github.com/Coolythecoder/open-racemenu/tree/1075b6eefdc7935f858709f5e66f2b4348f4995d), based on Wuerfelhusten's OpenRaceMenu 1.0.1.
 - [Backend notices](THIRD_PARTY_NOTICES.md) and [interface notices](../OpenRaceMenuUI/THIRD_PARTY_NOTICES.md)

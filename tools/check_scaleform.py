@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def contract(header):
     rows = re.findall(r'\{"(\w+)", "([nasbo?]*)", Result::(\w+)\}', header)
-    assert len(rows) == len({row[0] for row in rows}) == 47, "Unexpected signature set"
+    assert len(rows) == len({row[0] for row in rows}) == 48, "Unexpected signature set"
     return {name: (args, result) for name, args, result in rows}
 
 
@@ -55,6 +55,8 @@ def compare(reference):
             assert name not in observed, name
             observed[name] = signature(name, match[2])
     expected = contract((ROOT / "include/orm/MovieContract.h").read_text(encoding="utf-8"))
+    # The editor tools are an extension. Keep the original 47 checks exact.
+    assert expected.pop("EditorAction") == ("so", "error")
     mismatches = {k: (observed.get(k), expected.get(k)) for k in observed.keys() | expected.keys()
                   if observed.get(k) != expected.get(k)}
     assert not mismatches, mismatches

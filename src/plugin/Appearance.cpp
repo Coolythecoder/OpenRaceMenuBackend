@@ -91,6 +91,11 @@ void changeParts(RE::TESNPC& npc,const Appearance& forms,BeginEdit beginEdit)
 
 }  // namespace
 
+RE::BGSHeadPart* previewPart(const FormKey& key)
+{
+    return resolve<RE::BGSHeadPart>(key,face::PresetUse::browser);
+}
+
 Appearance resolveAppearance(Preset& preset, std::optional<Target> target,face::PresetUse use)
 {
     Appearance result;

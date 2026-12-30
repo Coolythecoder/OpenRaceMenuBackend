@@ -951,7 +951,8 @@ void checkAssignment(RE::Actor& actor,const characters::Assignment& data)
 {
     const bool preview=data.target==characters::Destination::preview;
     const auto target=subject(actor);
-    if (preview || !data.body.empty()) body::values().checkActor(target.id,data.body,!preview);
+    if (preview || data.restoreBody || !data.body.empty())
+        body::values().checkActor(target.id,data.body,!preview && !data.restoreBody);
     if (preview) return;
     const auto* npc=actor.GetActorBase();
     const bool other=!actor.IsPlayerRef();
@@ -973,7 +974,8 @@ void assign(RE::Actor& actor,const characters::Assignment& data)
     const bool preview=data.target==characters::Destination::preview;
     const auto target = subject(actor);
     const auto* npc = actor.GetActorBase();
-    if (preview || !data.body.empty()) body::replace(actor, data.body, !preview);
+    if (preview || data.restoreBody || !data.body.empty())
+        body::replace(actor, data.body, !preview && !data.restoreBody);
     if (!preview) equipment::requestSkeleton(target.id);
     std::scoped_lock lock(stateMutex);
     cosave::invalidateLooks(lookSizes,target.id);

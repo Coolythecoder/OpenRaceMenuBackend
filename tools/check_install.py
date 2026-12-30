@@ -33,7 +33,8 @@ FRONTEND = ("Interface/racesex_menu.swf", "Interface/openrm/openrm.ini") + tuple
     ("chinese", "czech", "english", "french", "german", "italian", "japanese", "polish", "russian", "spanish"))
 # SHA256 of the ten concatenated binary SHA256 digests in lower-case path order.
 MOVIES_101 = "36873a0e7f75d669c462ba025cdfbc8da3968667f889ecb874ff1320a3c2d5be"
-MOVIES_BACKEND = "a6af08b180d48cfccd972e226ab384e31735fe3b3330e6e467fb015df3dd219e"
+MOVIES_13 = "a6af08b180d48cfccd972e226ab384e31735fe3b3330e6e467fb015df3dd219e"
+MOVIES_BACKEND = "cf06b6d64313a059d4f296d6ffc9d35b418c55cdaab34544719c68c31013024b"
 MOVIE_LIMIT = 16 * 1024 * 1024
 
 
@@ -72,7 +73,7 @@ def menu_files(report, root, compare):
             movies.update(digest(stream))
     if movies.hexdigest() == MOVIES_101:
         report.notes.append("All ten loose OpenRaceMenu 1.0.1 SWFs match. Settings and translations are present.")
-    elif movies.hexdigest() == MOVIES_BACKEND:
+    elif movies.hexdigest() in (MOVIES_13, MOVIES_BACKEND):
         report.notes.append("All ten OpenRaceMenu backend UI files match, including the catalog picker.")
     else:
         report.notes.append("Loose interface files are present. The SWFs differ from OpenRaceMenu 1.0.1. "
@@ -357,7 +358,7 @@ def editor_result(report, directory, package=None):
     if version:
         logged = ".".join(version.groups())
         report.notes.append(f"The latest backend log starts with version {logged}.")
-        target = re.fullmatch(r"OpenRaceMenuBackend-(?:UI-)?(\d+\.\d+(?:\.\d+)?)"
+        target = re.fullmatch(r"(?:OpenRaceMenuBackend-(?:UI-)?|Open-Source-RaceMenu-)(\d+\.\d+(?:\.\d+)?)"
                               r"(?:-se-1\.5\.97|-(?:public-preview-)?fomod)?\.zip",
                               Path(package.filename or "").name, re.I) if package else None
         if target:
@@ -637,7 +638,7 @@ def check_frontend(report, root, package, prefix=""):
             hashes[key] = digest(reference)
         if key.endswith(".swf"):
             movies.update(hashes[key])
-    trusted = movies.hexdigest() in (MOVIES_101, MOVIES_BACKEND)
+    trusted = movies.hexdigest() in (MOVIES_101, MOVIES_13, MOVIES_BACKEND)
     matched = translations = 0
     for key, entry in sorted(entries.items()):
         movie = key.endswith(".swf")

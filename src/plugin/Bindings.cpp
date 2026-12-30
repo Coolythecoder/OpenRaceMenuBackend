@@ -144,7 +144,7 @@ bool registerCharGen(RE::GFxMovieView* movie, RE::GFxValue* root)
     const char* url = movie->GetMovieDef()->GetFileURL();
     SKSE::log::info("Character editor movie identified, starting bindings");
     beginMenu();
-    auto presets = std::make_shared<PresetSession>();
+    auto presets = newPresetSession();
     const Binding bindings[] = {
         {"GetSliderData", 2, getSliderData},
         {"GetSliderPartData", 1, getSliderPartData},
@@ -157,6 +157,7 @@ bool registerCharGen(RE::GFxMovieView* movie, RE::GFxValue* root)
         {"ReadPreset", 3, std::bind_front(&PresetSession::read, presets)},
         {"SavePreset", 2, std::bind_front(&PresetSession::save, presets)},
         {"LoadPreset", 3, std::bind_front(&PresetSession::load, presets)},
+        {"EditorAction", 2, std::bind_front(&PresetSession::action, presets)},
         {"ReloadSliders", 0, std::bind_front(&PresetSession::reload, presets)},
     };
     if (!bindMovie(movie,root,bindings)) return false;

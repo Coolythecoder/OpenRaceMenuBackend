@@ -1,5 +1,22 @@
 # Known issues
 
+## 1.4 editor tools
+
+- The [modern desktop smoke test](RUNTIME_TESTS.md#14-editor-tools) passed. The new editor tools still need individual live checks. New menu labels use English. The separate 3D model remains unavailable on 1.5.97 and VR.
+- A selective import operates on your current race and sex. It cannot recover missing files, infer a missing primary face or convert an incompatible Sculpt mesh. The check reads up to 128 distinct cosmetic texture headers. A DDS header alone cannot guarantee that the game will render a texture.
+- History contains preset appearance data. Camera position, inventory, arbitrary Papyrus state and unsaved gestures are outside its scope. Restoring an earlier checkpoint can replace appearance changes made by other mods during editing. Native tint opacity uses the preset's 8-bit precision.
+- Recovery files use the current race ID and sex. They can be visible to multiple characters in the same profile. Restoration always requires confirmation. New disk checkpoints pause while a previous draft awaits a decision. A read-only or linked recovery folder can leave only the in-memory history available. Large checkpoints can take longer to write.
+
+## Head-part thumbnails
+
+The [thumbnail fix](RUNTIME_TESTS.md#14-thumbnail-retest) stops requesting
+separate pictures of NPC-only parts and attached models. Counts can drop
+after updating. The original mod still supplies all meshes and textures.
+A partial preview can be missing an attachment if its file is unavailable.
+The offline replay and Skyrim 1.7.104 live retest passed. All 1,532 thumbnails
+were reused with zero failures. A full in-game rebuild and live tests on
+1.5.97 and VR remain unverified.
+
 ## Preset browser
 
 Standalone OpenRaceMenu 1.0.1 displays “SKEE could not load this preset”

@@ -198,6 +198,11 @@ void setTints(RE::PlayerCharacter& player, const std::vector<Tint>& tints)
     }
 }
 
+void validateTints(RE::PlayerCharacter& player,const std::vector<Tint>& tints)
+{
+    (void)prepareMasks(player,tints);
+}
+
 void rebuildSliders(RE::RaceSexMenu& menu, RE::PlayerCharacter& player)
 {
     using LoadSliders = void* (*)(RE::RaceSexMenu*, std::uintptr_t, std::uint8_t);

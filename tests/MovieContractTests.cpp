@@ -30,7 +30,9 @@ int main()
             })==(s.arguments[i]=='?'),s.name);
         }
     }
-    require(unique.size()==47 && !lookup("GetHeadParts") && !lookup(""),"Registration set");
+    require(unique.size()==48 && !lookup("GetHeadParts") && !lookup(""),"Registration set");
+    require(lookup("EditorAction") && lookup("EditorAction")->arguments=="so" &&
+        lookup("EditorAction")->result==Result::error,"Editor tools contract");
     for (auto method:{"GoToAction","RedoAction","UndoAction"}) require(lookup(method)->result==Result::history,method);
     for (auto method:{"ReadPreset","LoadPreset","SavePreset"}) require(lookup(method)->result==Result::error,method);
     for (auto method:{"SetBrushData","SetCurrentBrush","SetMeshData","BeginPaintMesh"})

@@ -21,6 +21,7 @@ struct Appearance {
 
 Appearance resolveAppearance(Preset& preset, std::optional<Target> target,
     face::PresetUse use=face::PresetUse::strict);
+RE::BGSHeadPart* previewPart(const FormKey& key);
 RE::BGSColorForm* closestHairColor(RE::TESNPC& npc, std::uint32_t rgb, RE::TESRace* target = nullptr);
 void applyFace(RE::TESNPC& npc, const Preset& preset, const Appearance& forms,
     const std::function<void()>& beforeWrite = {});

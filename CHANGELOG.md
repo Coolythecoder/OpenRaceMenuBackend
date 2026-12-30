@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4
+
+- Generate standalone thumbnails for player choices. NPC-only parts can still provide context, and attached meshes stay with their parent. Custom sliders above Skyrim's seven standard categories keep their thumbnails. Missing geometry on a player choice still reports a failure.
+- Check every installer layout with Vortex’s native parser and verify the planned file destinations before packaging.
+- Choose from eleven groups when loading a preset without changing race or sex. The original full Apply flow remains available.
+- Inspect dependencies and repair missing cosmetics in memory. Unavailable makeup, tattoos and skin textures can be skipped. The editor checks the selected head and Sculpt hosts before applying.
+- Undo and redo appearance checkpoints. Recover an interrupted session after reopening the editor and confirming the draft. A draft belongs to a race and sex and may be visible from another character.
+- The combined installer includes the 1.4 movie and backend 1.4.0. The companion stays at 1.0.1. The existing co-save format, SDK and optional masters are unchanged. [Live test checklist](RUNTIME_TESTS.md#14-editor-tools).
+
 ## 1.3.2 public preview
 
 - Recognize the standalone OpenRaceMenu 1.0.1 browser's temporary tint name for isolated JSON previews. Keep ordinary character imports and exports under their existing path rules.

@@ -39,7 +39,8 @@ def main():
         parser.error("A verified candidate already exists. Preserve it and select the next version.")
     if not 1 <= args.jobs <= 64:
         parser.error("Choose 1 to 64 build jobs.")
-    notes = []
+    run(sys.executable, "-B", "tests/VortexTests.py")
+    notes = ["The Vortex native parser tests passed for the desktop and combined installer templates.\n\n"]
     if args.reference:
         reference = str(args.reference.resolve())
         run(sys.executable, "-B", "tools/api_inventory.py", reference)
@@ -80,7 +81,7 @@ def main():
         notes.append("## Native client SDK\n\nThe SE example compiled and passed the SKSE loader checks. "
                      "A separate C++ client exercised the production export with simulated game objects.\n\n")
         notes.append("## Combined FOMOD\n\nAll 16 combinations of runtime, bridge, masters and optional Frost skin "
-                     "matched the packages, compiled bridges and theme file byte for byte.\n\n")
+                     "passed the native Vortex parser and matched the packages, compiled bridges and theme file byte for byte.\n\n")
     report = candidates / (name + "-tests.md")
     report.write_text(f"# OpenRaceMenuBackend {version} offline tests\n\n" + "".join(notes) +
                       "All ZIPs passed the package checks. "
